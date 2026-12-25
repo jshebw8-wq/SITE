@@ -176,10 +176,9 @@ export default async function handler(req, res) {
       } else if (user.hwid && hwid && user.hwid !== hwid) {
         return res.status(403).send('HWID_MISMATCH');
       }
-      const daysLeft = Math.ceil((new Date(user.expires_at) - new Date()) / 864e5);
-      return res.status(200).send(`SUCCESS|${daysLeft > 10000 ? 'LIFETIME' : daysLeft}`);
-    }
-
+        const secLeft = Math.max(0, Math.floor((new Date(user.expires_at) - new Date()) / 1000));
+    return res.status(200).send(`SUCCESS|${secLeft > 864000000 ? 'LIFETIME' : secLeft}`);
+  }
     if (route === '/chat/get') {
       const r = await fetch(`${url}/rest/v1/chat?order=created_at.desc&limit=60`, { headers });
       const rows = await r.json();
