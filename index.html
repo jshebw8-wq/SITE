@@ -1,4 +1,4 @@
- <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
@@ -302,6 +302,7 @@ header .badge{font-size:9px;margin-left:2px}
 textarea{resize:none!important}
 #devOverlay .modal { min-height: 540px; transition: none !important; }
 #pKeys { min-height: 420px; }
+#pKeys > .btn:last-child{display:block;margin:28px auto 0}
 </style>
 </head>
 <body>
@@ -838,8 +839,9 @@ async function migrateLocalKeys() {
 }
 async function renderKeys() {
   if (!isAdmin()) return;
-   const box = $("pKeys");
+  const box = $("pKeys");
   const showMsg = () => { if (kMsg) box.append(h("div", "chk " + (kMsg.ok ? "ok" : "bad"), kMsg.t)); };
+
   if (!devTokenCache) {
     const kr = h("div", "krow"), inp = h("input");
     inp.type = "password"; inp.placeholder = "Пароль разработчика"; inp.autocomplete = "current-password";
@@ -854,7 +856,7 @@ async function renderKeys() {
     };
     inp.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
     kr.append(inp, btnEl("Войти как разработчик", "btn sm primary", go));
-    box.append(kr); showMsg(); return;
+    box.innerHTML = ""; box.append(kr); showMsg(); return;
   }
 
   let serverKeys;
@@ -863,10 +865,12 @@ async function renderKeys() {
     serverKeys = r.keys || [];
   } catch (e) {
     if (tokenExpired(e)) devTokenCache = null;
+    box.innerHTML = "";
     box.append(h("div", "chk bad", "✗ " + e.message + " — ключи берутся с сервера сайта: на хостинге cloudex.fun это api.php, локально — запущенный python server.py."));
     showMsg(); return;
   }
-box.innerHTML = "";
+
+  box.innerHTML = "";
   box.append(h("div", "sec", "Создать ключ"));
   const countInp = h("input"); countInp.type = "number"; countInp.min = "1"; countInp.max = "20"; countInp.value = "1";
   countInp.style.maxWidth = "90px"; countInp.style.marginTop = "0";
