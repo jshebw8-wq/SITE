@@ -86,8 +86,8 @@ h1{font-size:clamp(44px,7vw,96px);line-height:1.02;letter-spacing:-.04em;font-we
 .hero-art::before{content:"";position:absolute;width:80%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,var(--glow),transparent 68%);animation:pulse 5s ease-in-out infinite}
 #heroCloud{position:relative;width:100%;max-width:620px;height:auto;--rx:0px;--ry:0px;--py:0px;transform:translate(var(--rx),calc(var(--ry) - var(--py)));transition:transform .25s ease-out;filter:drop-shadow(0 40px 50px rgba(0,0,0,.45))}
 .float{animation:bob 6s ease-in-out infinite}
-.scroll-hint{position:absolute;bottom:26px;left:50%;width:22px;height:36px;margin-left:-11px;border:1.5px solid var(--muted);border-radius:12px;opacity:.7;z-index:1}
-.scroll-hint::after{content:"";position:absolute;top:6px;left:50%;width:3px;height:7px;margin-left:-1.5px;border-radius:2px;background:var(--ink);animation:wheel 1.8s ease-in-out infinite}
+.scroll-hint{position:absolute;bottom:26px;left:calc(50% - 13px);box-sizing:border-box;width:26px;height:42px;border:2px solid var(--muted);border-radius:13px;z-index:1}
+.scroll-hint::after{content:"";position:absolute;top:7px;left:9px;width:4px;height:8px;border-radius:2px;background:var(--ink);animation:wheel 1.8s ease-in-out infinite}
 @keyframes wheel{0%{transform:translateY(0);opacity:1}100%{transform:translateY(14px);opacity:0}}
 
 /* sections */
@@ -253,7 +253,10 @@ textarea:focus{outline:none;border-color:var(--ink)}
 .badge.OWNER{background:#b266ff;color:#14081f}.badge.MEDIA{background:#2ecc71;color:#05210f}
 #reviews{padding-block:60px}
 .panel{border:1px solid var(--line);border-radius:20px;padding:20px;text-align:center}
-#revList{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:16px}
+#revList{overflow:hidden;margin-top:16px}
+#revList .track{display:flex;gap:12px;width:max-content}
+#revList .rev{flex:none;max-width:80vw}
+@media (prefers-reduced-motion:reduce){#revList .track{flex-wrap:wrap;justify-content:center;width:auto}}
 .rev{border:1px solid var(--line);background:var(--soft);border-radius:16px;padding:14px;width:300px;overflow-wrap:anywhere}
 .rev span{display:block}.gold{color:#ffc933}
 .cbtns{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-bottom:32px}
@@ -1057,17 +1060,31 @@ const revDb = listDb("cx_reviews");
 let rating = 5;
 function renderReviews() {
   const box = $("revList"); box.innerHTML = "";
-  const list = [{ login: "admin", name: "NightWawe", stars: 5, text: "йоу чит топчик пенит + обходит" }, ...revDb.get().filter(r => r.ok)];
+  const list = [...revDb.get().filter(r => r.ok)];
   list.forEach(r => {
     const c = h("div", "rev notr"), n = h("b");
     nick(n, key(r.login), r.name || r.login);
     c.append(n, h("span", "gold", "★".repeat(r.stars)), h("p", null, r.text)); box.append(c);
   });
+  runReviews();
 }
 function renderStars() {
   $("stars").innerHTML = "";
   for (let i = 1; i <= 5; i++) $("stars").append(btnEl("★", i <= rating ? "gold" : "", () => { rating = i; renderStars(); }));
 }
+/* отзывы едут справа налево и по кругу возвращаются */
+function runReviews() {
+  const box = $("revList");
+  if (!box.children.length) { box.append(h("div", "empty", "Отзывов пока нет")); return; }
+  const track = h("div", "track"); track.append(...box.children); box.append(track);
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const from = box.clientWidth, to = -track.scrollWidth;
+  const run = track.animate([{ transform: "translateX(" + from + "px)" }, { transform: "translateX(" + to + "px)" }],
+    { duration: (from - to) / 80 * 1000, iterations: Infinity });
+  box.onmouseenter = () => run.pause(); box.onmouseleave = () => run.play();
+}
+let revW = innerWidth;
+addEventListener("resize", () => { if (innerWidth !== revW) { revW = innerWidth; renderReviews(); } });
 $("revSend").onclick = () => {
   const t = $("revText").value.trim(), m = $("revMsg");
   if (t.length < 30) { m.textContent = "Минимум 30 символов"; m.className = "chk bad"; return; }
