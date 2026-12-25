@@ -836,15 +836,8 @@ async function migrateLocalKeys() {
 }
 async function renderKeys() {
   if (!isAdmin()) return;
-  const box = $("pKeys"); box.innerHTML = "";
-  const out = h("div", "mono psub");
-  box.append(btnEl("Пробный ключ на 30 дней (только этот браузер)", "btn sm", () => {
-    const rec = { key: "TEST-" + crypto.randomUUID().slice(0, 13).toUpperCase(), days: 30, local: true, used: false };
-    keysDb.set([...keysDb.get(), rec]); out.textContent = rec.key;
-  }), out);
-  box.append(h("p", "psub", "Ключи хранятся на сервере сайта. Создайте ключ на нужный срок, скопируйте его и отправьте человеку — он введёт ключ в лаунчере (нажал «Платная» → ввести ключ), и платная версия заработает на его аккаунте ровно на срок ключа: 7, 30, 50 дней или навсегда. Каждый ключ работает только один раз."));
+   const box = $("pKeys");
   const showMsg = () => { if (kMsg) box.append(h("div", "chk " + (kMsg.ok ? "ok" : "bad"), kMsg.t)); };
-
   if (!devTokenCache) {
     const kr = h("div", "krow"), inp = h("input");
     inp.type = "password"; inp.placeholder = "Пароль разработчика"; inp.autocomplete = "current-password";
@@ -871,7 +864,7 @@ async function renderKeys() {
     box.append(h("div", "chk bad", "✗ " + e.message + " — ключи берутся с сервера сайта: на хостинге cloudex.fun это api.php, локально — запущенный python server.py."));
     showMsg(); return;
   }
-
+box.innerHTML = "";
   box.append(h("div", "sec", "Создать ключ"));
   const countInp = h("input"); countInp.type = "number"; countInp.min = "1"; countInp.max = "20"; countInp.value = "1";
   countInp.style.maxWidth = "90px"; countInp.style.marginTop = "0";
