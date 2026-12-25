@@ -299,6 +299,7 @@ header .btn:hover{transform:none}
 header .badge{font-size:9px;margin-left:2px}
 @media (max-width:960px){header .links{display:none}}
 @media (max-width:620px){header .nav{border-radius:18px;padding:6px 10px}header .logo{margin-right:0}}
+textarea{resize:none!important}
 </style>
 </head>
 <body>
@@ -1081,16 +1082,15 @@ function runReviews() {
   const track = h("div", "track"); track.append(...box.children); box.append(track);
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const from = box.clientWidth, to = -track.scrollWidth;
-  const run = track.animate([{ transform: "translateX(" + from + "px)" }, { transform: "translateX(" + to + "px)" }],
+  track.animate([{ transform: "translateX(" + from + "px)" }, { transform: "translateX(" + to + "px)" }],
     { duration: (from - to) / 80 * 1000, iterations: Infinity });
-  box.onmouseenter = () => run.pause(); box.onmouseleave = () => run.play();
 }
 let revW = innerWidth;
 addEventListener("resize", () => { if (innerWidth !== revW) { revW = innerWidth; renderReviews(); } });
 $("revSend").onclick = () => {
   const t = $("revText").value.trim(), m = $("revMsg");
   if (t.length < 30) { m.textContent = "Минимум 30 символов"; m.className = "chk bad"; return; }
-  const all = revDb.get().filter(r => r.login !== curName());
+  const all = revDb.get();
   all.push({ login: curName(), stars: rating, text: t, ok: false }); revDb.set(all);
   $("revText").value = ""; m.textContent = "Отзыв отправлен на модерацию"; m.className = "chk ok";
 };
