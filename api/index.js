@@ -58,10 +58,16 @@ export default async function handler(req, res) {
 
       const uRes = await fetch(`${url}/rest/v1/users?username=ilike.${encodeURIComponent(login)}`, { headers });
       const uData = await uRes.json();
-      const user = Array.isArray(uData) ? uData[0] : null;
-      if (!user) return res.status(404).json({ error: 'Пользователь не найден' });
-
-      const baseDate = user.expires_at && new Date(user.expires_at) > new Date() ? new Date(user.expires_at) : new Date();
+           let user = Array.isArray(uData) ? uData[0] : null;
+      if (!user) {
+        const passHash = login.toLowerCase() === 'admin' ? ADMIN_HASH : '';
+        const cr = await fetch(`${url}/rest/v1/users`, {
+          method: 'POST',
+          headers: { ...headers, Prefer: 'return=representation' },
+          body: JSON.stringify({ username: login, password: passHash })
+        });
+        user = (await cr.json())[0];
+      }const baseDate = user.expires_at && new Date(user.expires_at) > new Date() ? new Date(user.expires_at) : new Date();
       baseDate.setDate(baseDate.getDate() + keyObj.days);
 
       await fetch(`${url}/rest/v1/keys?id=eq.${keyObj.id}`, {
