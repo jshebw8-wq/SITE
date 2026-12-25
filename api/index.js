@@ -6,7 +6,7 @@ export default async function handler(req, res) {
 
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_KEY;
-  const headers = { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
+ const headers = { apikey: key, 'Content-Type': 'application/json' };
   const DEV_TOKEN = 'cx_dev_token_2026';
   const ADMIN_HASH = '076e45e26a3333f66eac044ed7e38b2b2a566e8ca67367223f568600d487741e';
 
