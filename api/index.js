@@ -6,7 +6,9 @@ export default async function handler(req, res) {
 
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_KEY;
- const headers = { apikey: key, 'Content-Type': 'application/json' };
+  if (!url || !key) return res.status(500).json({ error: 'В Vercel не подтянулись ключи SUPABASE' });
+
+  const headers = { apikey: key, 'Content-Type': 'application/json' };
   const DEV_TOKEN = 'cx_dev_token_2026';
   const ADMIN_HASH = '076e45e26a3333f66eac044ed7e38b2b2a566e8ca67367223f568600d487741e';
 
@@ -31,14 +33,16 @@ export default async function handler(req, res) {
         headers: { ...headers, Prefer: 'return=representation' },
         body: JSON.stringify({ username: name, password: hash, email })
       });
-      if (!r.ok) return res.status(400).json({ error: 'Этот логин уже занят' });
-      return res.json({ ok: true, user: (await r.json())[0] });
+      const data = await r.json();
+      if (!r.ok) return res.status(400).json({ error: data.message || 'Этот логин уже занят' });
+      return res.json({ ok: true, user: data[0] });
     }
 
     if (route === '/auth/login' && req.method === 'POST') {
       const { name, hash } = body;
       const r = await fetch(`${url}/rest/v1/users?username=ilike.${encodeURIComponent(name)}`, { headers });
-      const user = (await r.json())[0];
+      const data = await r.json();
+      const user = Array.isArray(data) ? data[0] : null;
       if (!user || user.password !== hash) return res.status(401).json({ error: 'Неверный логин или пароль' });
       return res.json({ ok: true, user });
     }
@@ -47,12 +51,14 @@ export default async function handler(req, res) {
       const code = String(body.key || '').trim().toUpperCase();
       const login = String(body.login || '').trim();
       const kRes = await fetch(`${url}/rest/v1/keys?code=eq.${encodeURIComponent(code)}`, { headers });
-      const keyObj = (await kRes.json())[0];
+      const kData = await kRes.json();
+      const keyObj = Array.isArray(kData) ? kData[0] : null;
       if (!keyObj) return res.status(400).json({ error: 'Ключ не найден' });
       if (keyObj.used_by) return res.status(400).json({ error: 'Этот ключ уже был использован!' });
 
       const uRes = await fetch(`${url}/rest/v1/users?username=ilike.${encodeURIComponent(login)}`, { headers });
-      const user = (await uRes.json())[0];
+      const uData = await uRes.json();
+      const user = Array.isArray(uData) ? uData[0] : null;
       if (!user) return res.status(404).json({ error: 'Пользователь не найден' });
 
       const baseDate = user.expires_at && new Date(user.expires_at) > new Date() ? new Date(user.expires_at) : new Date();
@@ -77,9 +83,13 @@ export default async function handler(req, res) {
       for (let i = 0; i < count; i++) {
         const part = () => Math.random().toString(36).substring(2, 6).toUpperCase();
         const code = `CLDX-${part()}-${part()}-${part()}-${part()}`;
-        await fetch(`${url}/rest/v1/keys`, {
+        const r = await fetch(`${url}/rest/v1/keys`, {
           method: 'POST', headers, body: JSON.stringify({ code, days: daysVal })
         });
+        if (!r.ok) {
+          const errData = await r.json().catch(() => ({}));
+          return res.status(500).json({ error: errData.message || 'Ошибка записи ключа в базу' });
+        }
         created.push({ key: code, plan: body.plan, days: body.days, created: Date.now(), used: false });
       }
       return res.json({ keys: created });
@@ -89,6 +99,7 @@ export default async function handler(req, res) {
       if (!isAuth) return res.status(401).json({ error: 'Требуется авторизация' });
       const r = await fetch(`${url}/rest/v1/keys?order=created_at.desc`, { headers });
       const rows = await r.json();
+      if (!Array.isArray(rows)) return res.status(500).json({ error: rows.message || JSON.stringify(rows) });
       const keys = rows.map(k => ({
         key: k.code,
         days: k.days >= 30000 ? null : k.days,
@@ -109,7 +120,8 @@ export default async function handler(req, res) {
 
     if (route === '/loader/status') {
       const r = await fetch(`${url}/rest/v1/settings?id=eq.1`, { headers });
-      const s = (await r.json())[0] || {};
+      const data = await r.json();
+      const s = Array.isArray(data) ? (data[0] || {}) : {};
       return res.json({
         maintenance: !!s.maintenance,
         message: s.maintenance_message || 'Ой, тех. работы',
@@ -135,6 +147,7 @@ export default async function handler(req, res) {
     if (route === '/loader/users') {
       const r = await fetch(`${url}/rest/v1/users?order=created_at.desc`, { headers });
       const rows = await r.json();
+      if (!Array.isArray(rows)) return res.json([]);
       return res.json(rows.map(u => {
         const exp = u.expires_at ? new Date(u.expires_at).getTime() : 0;
         const paid = exp > Date.now();
@@ -145,11 +158,13 @@ export default async function handler(req, res) {
     if (route === '/loader/auth' && req.method === 'POST') {
       const { username, password, hwid } = body;
       const setRes = await fetch(`${url}/rest/v1/settings?id=eq.1`, { headers });
-      const s = (await setRes.json())[0] || {};
+      const setData = await setRes.json();
+      const s = Array.isArray(setData) ? (setData[0] || {}) : {};
       if (s.maintenance || s.paid_status === 'disabled') return res.status(403).send('LOADER_DISABLED');
 
       const uRes = await fetch(`${url}/rest/v1/users?username=ilike.${encodeURIComponent(username || '')}`, { headers });
-      const user = (await uRes.json())[0];
+      const uData = await uRes.json();
+      const user = Array.isArray(uData) ? uData[0] : null;
       const crypto = await import('crypto');
       const h = crypto.createHash('sha256').update('cloudex:' + (password || '')).digest('hex');
 
@@ -168,12 +183,15 @@ export default async function handler(req, res) {
     if (route === '/chat/get') {
       const r = await fetch(`${url}/rest/v1/chat?order=created_at.desc&limit=60`, { headers });
       const rows = await r.json();
+      if (!Array.isArray(rows)) return res.json({ messages: [] });
       return res.json({ messages: rows.reverse().map(m => ({ login: m.username, text: m.message, t: new Date(m.created_at).getTime() })) });
     }
+
     if (route === '/chat/send' && req.method === 'POST') {
       await fetch(`${url}/rest/v1/chat`, { method: 'POST', headers, body: JSON.stringify({ username: body.login, message: String(body.text || '').slice(0, 500) }) });
       return res.json({ ok: true });
     }
+
     if (route === '/chat/clear' && req.method === 'POST') {
       await fetch(`${url}/rest/v1/chat?id=not.is.null`, { method: 'DELETE', headers });
       return res.json({ ok: true });
