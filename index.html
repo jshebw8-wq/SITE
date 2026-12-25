@@ -246,6 +246,54 @@ textarea:focus{outline:none;border-color:var(--ink)}
 .ldstatus.ok{color:#4ade80}.ldstatus.bad{color:#ff6b6b}
 #pLoader input[type="text"],#pLoader input[type="password"]{width:100%}
 @media (max-width:520px){.ldrow{align-items:flex-start;flex-direction:column;gap:8px}.seg{width:100%}}
+.lang{position:relative}
+#langMenu{position:absolute;top:calc(100% + 8px);right:0;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:6px;display:grid;min-width:100px}
+#langMenu[hidden]{display:none}
+#langMenu button{border:0;background:none;color:var(--ink);padding:8px 12px;text-align:left}
+.badge.OWNER{background:#b266ff;color:#14081f}.badge.MEDIA{background:#2ecc71;color:#05210f}
+#reviews{padding-block:60px}
+.panel{border:1px solid var(--line);border-radius:20px;padding:20px;text-align:center}
+#revList{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:16px}
+.rev{border:1px solid var(--line);background:var(--soft);border-radius:16px;padding:14px;width:300px;overflow-wrap:anywhere}
+.rev span{display:block}.gold{color:#ffc933}
+.cbtns{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-bottom:32px}
+#profOverlay .modal{max-width:760px;max-height:92vh;overflow:auto}
+.card{border:1px solid var(--line);background:var(--soft);border-radius:16px;padding:16px;margin-top:12px;overflow-wrap:anywhere}
+.card>b,.card>span{display:block}
+.modal .card .btn{display:block;text-align:center;margin-top:12px}
+.me{display:flex;gap:16px;align-items:center}
+.ava{width:64px;height:64px;flex:none;border-radius:50%;border:1px solid var(--muted);display:grid;place-items:center;font-size:24px;background-size:cover;cursor:pointer;margin:0}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+#stars button{background:none;border:0;font-size:26px;color:var(--muted)}#stars button.gold{color:#ffc933}
+@media (max-width:620px){.trio{grid-template-columns:1fr}.nav{flex-wrap:wrap;gap:8px;padding:10px 12px}}
+/* стеклянный стиль */
+body{background:radial-gradient(ellipse at 90% 30%,#1c1d22,transparent 50%),radial-gradient(ellipse at 0 80%,#17181c,transparent 45%),#050505 fixed}
+header .nav{margin-top:8px;border:1px solid #333;border-radius:999px;background:rgba(30,30,34,.65);width:calc(100% - 16px)}
+header,header.scrolled{background:none;border:0;backdrop-filter:none}
+header .nav{backdrop-filter:blur(14px)}
+.modal,.card,.plan,.panel,.rev{background:linear-gradient(160deg,rgba(28,29,35,.96),rgba(11,11,14,.96));border-color:#2c2d34}
+.card{border-radius:18px;padding:18px}
+.hi h3{font-size:28px}
+.modal .card .btn,#actBtn{border-radius:12px}
+#actKey{margin-top:12px;border-radius:999px}
+#msgs{height:min(50vh,420px);overflow:auto;margin:14px 0;display:flex;flex-direction:column;gap:10px}
+.msg{border:1px solid #2c2d34;border-radius:14px;padding:10px 14px;background:#141519;overflow-wrap:anywhere}
+.msg small{color:var(--muted);margin-left:8px}
+#chatOverlay .modal{max-width:760px}
+#chatOverlay .btn.sm{flex:none}
+@media (max-width:620px){header .nav{border-radius:22px}}
+/* тонкая шапка */
+header .nav{max-width:1080px;margin:10px auto 0;padding:6px 8px 6px 18px;gap:6px;background:rgba(22,23,27,.72);border-color:rgba(255,255,255,.1);box-shadow:0 10px 30px -12px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.06)}
+header .logo{font-size:17px;margin-right:18px}
+header .logo img{height:24px}
+header .links{gap:18px;font-size:14px;white-space:nowrap}
+header .btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 13px;font-size:13px;white-space:nowrap;flex:none;border-color:rgba(255,255,255,.12)}
+header .btn[hidden]{display:none}
+header .btn.user{color:var(--ink);background:rgba(255,255,255,.09);max-width:220px;overflow:hidden}
+header .btn:hover{transform:none}
+header .badge{font-size:9px;margin-left:2px}
+@media (max-width:960px){header .links{display:none}}
+@media (max-width:620px){header .nav{border-radius:18px;padding:6px 10px}header .logo{margin-right:0}}
 </style>
 </head>
 <body>
@@ -269,7 +317,9 @@ textarea:focus{outline:none;border-color:var(--ink)}
       <a href="#contact">Контакты</a>
     </nav>
     <div class="spacer"></div>
-    <span class="user" id="userBox" hidden></span>
+    <div class="lang notr"><button class="btn" id="langBtn" type="button"></button><div id="langMenu" hidden></div></div>
+    <button class="btn" id="chatBtn" type="button">Чат</button>
+    <button class="btn user notr" id="userBox" type="button" hidden></button>
     <button class="btn" id="loginBtn">Войти</button>
     <button class="btn primary" id="regBtn">Регистрация</button>
     <button class="btn" id="logoutBtn" hidden>Выйти</button>
@@ -334,7 +384,13 @@ textarea:focus{outline:none;border-color:var(--ink)}
   </section>
 </main>
 
+<section id="reviews"><div class="wrap panel"><h3>★ Отзывы пользователей</h3><div id="revList"></div></div></section>
 <footer id="contact">
+  <div class="cbtns">
+    <a class="btn" href="https://t.me/NightWawee" target="_blank" rel="noopener">Телеграм клиента</a>
+    <a class="btn" href="https://t.me/impnp" target="_blank" rel="noopener">Поддержка: @impnp</a>
+    <a class="btn" href="https://t.me/+e8f5eQa6vNI2ZWRi" target="_blank" rel="noopener">Вопросы по медиа</a>
+  </div>
   <div class="wrap">
     <span class="fl"><img src="data:image/webp;base64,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" alt="">© 2026 Cloudex</span>
     <a href="#" id="tgLink">Написать в Telegram</a>
@@ -378,13 +434,33 @@ textarea:focus{outline:none;border-color:var(--ink)}
       <button type="button" data-t="players">Игроки</button>
       <button type="button" data-t="keys">Ключ система</button>
       <button type="button" data-t="loader">Лоудер</button>
+      <button type="button" data-t="reviews">Отзывы</button>
     </div>
     <div class="pane" id="pMedia" hidden></div>
     <div class="pane" id="pPlayers" hidden></div>
     <div class="pane" id="pKeys" hidden></div>
     <div class="pane" id="pLoader" hidden></div>
+    <div class="pane" id="pReviews" hidden></div>
   </div>
 </div>
+<div class="overlay" id="profOverlay" role="dialog" aria-modal="true"><div class="modal">
+  <button class="x" id="profClose" aria-label="Закрыть">×</button>
+  <div class="card hi"><span class="psub">Личный кабинет</span><h3>С возвращением, <span class="notr" id="hiName"></span></h3><div class="psub">Все данные, настройки и возможности в одном месте!</div></div>
+  <div class="card me"><label class="ava notr" id="ava"><input type="file" id="avaFile" accept="image/*" hidden></label>
+    <div><div class="notr" id="pNick"></div><span class="st" id="pSub"></span><div class="psub" id="pUntil"></div><div class="psub">Нажмите на аватар, чтобы сменить его</div></div></div>
+  <div class="card"><b>Активация ключа</b><div class="psub">Введите ключ подписки.</div><input id="actKey" class="mono" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off"><div class="chk" id="actMsg"></div><button class="btn primary" id="actBtn" type="button">Активировать</button></div>
+  <div class="trio"><div class="card"><b>Почта</b><span class="notr" id="pMail"></span></div><div class="card"><b>Дата регистрации</b><span class="notr" id="pDate"></span></div><div class="card"><b>HWID</b><span>Не привязан</span></div></div>
+  <div class="card"><b>Отзыв о клиенте</b><div class="psub">5 звёзд и текст от 30 символов. Отзыв проходит модерацию.</div>
+    <div id="stars" class="notr"></div><textarea id="revText" maxlength="300" placeholder="Расскажите, как вам клиент"></textarea><div class="chk" id="revMsg"></div><button class="btn primary" id="revSend" type="button">Создать отзыв</button></div>
+  <div class="card"><b>Нужна помощь или есть вопросы?</b><a class="btn" href="https://t.me/impnp" target="_blank" rel="noopener">Поддержка</a></div>
+  <div class="card"><b>Хочу в медиа</b><div class="psub">После одобрения заявки рядом с ником появится метка MEDIA.</div><button class="btn primary" id="pMediaBtn" type="button">Заполнить заявку</button></div>
+  <div class="card"><b>Лаунчер</b><div class="psub">Windows 10+ (x64) · Intel / AMD · 4 ГБ памяти</div><div class="psub">Ключ подписки вводится в лаунчере.</div></div>
+</div></div>
+<div class="overlay" id="chatOverlay" role="dialog" aria-modal="true"><div class="modal">
+  <button class="x" id="chatClose" aria-label="Закрыть">×</button><h3>Общий чат</h3><div class="psub">До 500 символов</div>
+  <div id="msgs" class="notr"></div>
+  <div class="krow"><input id="chatText" maxlength="500" placeholder="Напишите сообщение..."><button class="btn primary sm" id="chatSend" type="button" aria-label="Отправить">➤</button></div>
+</div></div>
 <div id="lightbox" hidden><img alt="Скриншот"></div>
 
 <div class="overlay" id="mediaOverlay" role="dialog" aria-modal="true" aria-labelledby="mdTitle">
@@ -422,7 +498,7 @@ textarea:focus{outline:none;border-color:var(--ink)}
 
 <script>
 /* ====== НАСТРОЙКИ — меняйте здесь ====== */
-const TG_USERNAME = "YOUR_TELEGRAM_USERNAME";   // ваш юзернейм без @
+const TG_USERNAME = "impnp";   // личка для оплаты и поддержки
 const PLANS = [
   { name: "7 дней",   days: 7,    stars: 50,  perks: ["Полный доступ к клиенту", "Обновления на время подписки", "Поддержка в Telegram"] },
   { name: "30 дней",  days: 30,   stars: 120, perks: ["Полный доступ к клиенту", "Обновления на время подписки", "Поддержка в Telegram"], hot: true },
@@ -434,7 +510,7 @@ const PLANS = [
    Чтобы сменить пароль: в консоли (F12) выполните await hash("новый_пароль")
    и вставьте результат в hash. */
 const STAFF = {
-  admin:     { name: "Admin",     role: "ADMIN", hash: "076e45e26a3333f66eac044ed7e38b2b2a566e8ca67367223f568600d487741e" }
+  admin:     { name: "Admin",     role: "OWNER", hash: "076e45e26a3333f66eac044ed7e38b2b2a566e8ca67367223f568600d487741e" }
 };
 const RESERVED = ["dev","root","cloudex","support","moderator","owner"];
 /* ======================================= */
@@ -451,7 +527,7 @@ $("plans").innerHTML = PLANS.map((p, i) => `
     <a class="btn pay ${p.hot ? "blue" : "primary"}" href="#pricing" role="button"
        data-url="${tgUrl("Привет! Хочу купить Cloudex на " + p.name + " (" + p.stars + " звёзд)")}">Оплатить</a>
   </div>`).join("");
-$("tgLink").href = tgUrl();
+$("tgLink").href = "https://t.me/NightWawee";
 $("tgLink").target = "_blank";
 
 /* аккаунты (демо: хранятся в браузере посетителя) */
@@ -562,8 +638,7 @@ function renderAuth() {
   $("userBox").hidden = !u; $("logoutBtn").hidden = !u;
   $("loginBtn").hidden = !!u; $("regBtn").hidden = !!u;
   $("devBtn").hidden = !isStaff();
-  $("userBox").textContent = u || "";
-  if (isStaff()) { const b = document.createElement("span"); b.className = "badge"; b.textContent = STAFF[store.cur()].role; $("userBox").append(b); }
+  nick($("userBox"), store.cur(), u || "");
 }
 
 $("loginBtn").onclick = () => openModal("login");
@@ -596,6 +671,7 @@ $("submitBtn").onclick = async () => {
     const h = await hash(pass);
     if (STAFF[k]) { if (h !== STAFF[k].hash) return err("Неверный логин или пароль."); }
     else if (!users[k] || users[k].hash !== h) return err("Неверный логин или пароль.");
+    else if (users[k].blocked) return err("Вас заблокировали.");
     if (lockedByOther(k)) return err("Этот аккаунт уже открыт в другом окне. Сначала выйдите из него там, затем войдите здесь.");
   }
   store.setCur(k); claim(k); renderAuth(); closeModal();
@@ -672,7 +748,12 @@ function renderPlayers() {
     ks.forEach(k => {
       const u = users[k], row = h("div", "urow"), info = h("div", "i");
       info.append(h("b", null, u.name), h("span", null, (u.email || "почта не указана") + (u.created ? " · " + fmtDate(u.created) : "")));
-      row.append(info, sureBtn("Удалить", () => { const a = store.users(); delete a[k]; store.save(a); renderPlayers(); }));
+      if (u.blocked) row.append(h("span", "st no", "Заблокирован"));
+      row.append(btnEl(u.blocked ? "Разблокировать" : "Заблокировать", "btn sm", () => {
+        const a = store.users(); a[k].blocked = !u.blocked; store.save(a); syncUsers(); renderPlayers();
+      }));
+      row.prepend(info);
+      row.append(sureBtn("Удалить", () => { const a = store.users(); delete a[k]; store.save(a); renderPlayers(); }));
       list.append(row);
     });
   };
@@ -749,6 +830,11 @@ async function migrateLocalKeys() {
 async function renderKeys() {
   if (!isAdmin()) return;
   const box = $("pKeys"); box.innerHTML = "";
+  const out = h("div", "mono psub");
+  box.append(btnEl("Пробный ключ на 30 дней (только этот браузер)", "btn sm", () => {
+    const rec = { key: "TEST-" + crypto.randomUUID().slice(0, 13).toUpperCase(), days: 30, local: true, used: false };
+    keysDb.set([...keysDb.get(), rec]); out.textContent = rec.key;
+  }), out);
   box.append(h("p", "psub", "Ключи хранятся на сервере сайта. Создайте ключ на нужный срок, скопируйте его и отправьте человеку — он введёт ключ в лаунчере (нажал «Платная» → ввести ключ), и платная версия заработает на его аккаунте ровно на срок ключа: 7, 30, 50 дней или навсегда. Каждый ключ работает только один раз."));
   const showMsg = () => { if (kMsg) box.append(h("div", "chk " + (kMsg.ok ? "ok" : "bad"), kMsg.t)); };
 
@@ -940,7 +1026,7 @@ function renderLoader() {
 /* --- вкладки и открытие --- */
 function showTab(t) {
   if (!isAdmin()) t = "players";
-  [["media", "pMedia", renderMedia], ["players", "pPlayers", renderPlayers], ["keys", "pKeys", renderKeys], ["loader", "pLoader", renderLoader]].forEach(([n, id, fn]) => {
+  [["media", "pMedia", renderMedia], ["players", "pPlayers", renderPlayers], ["keys", "pKeys", renderKeys], ["loader", "pLoader", renderLoader], ["reviews", "pReviews", renderRevAdmin]].forEach(([n, id, fn]) => {
     $(id).hidden = n !== t;
     document.querySelector('#adminTabs [data-t="' + n + '"]').classList.toggle("on", n === t);
     if (n === t) fn();
@@ -949,7 +1035,7 @@ function showTab(t) {
 document.querySelectorAll("#adminTabs button").forEach(b => b.onclick = () => showTab(b.dataset.t));
 $("devBtn").onclick = () => {
   if (!isStaff()) return;
-  document.querySelectorAll('#adminTabs [data-t="media"],#adminTabs [data-t="keys"],#adminTabs [data-t="loader"]').forEach(b => b.hidden = !isAdmin());
+  document.querySelectorAll('#adminTabs [data-t="media"],#adminTabs [data-t="keys"],#adminTabs [data-t="loader"],#adminTabs [data-t="reviews"]').forEach(b => b.hidden = !isAdmin());
   syncUsers();
   showTab(isAdmin() ? "media" : "players");
   $("devOverlay").classList.add("open");
@@ -957,6 +1043,129 @@ $("devBtn").onclick = () => {
 $("devClose").onclick = () => $("devOverlay").classList.remove("open");
 $("devOverlay").addEventListener("mousedown", e => { if (e.target === $("devOverlay")) $("devOverlay").classList.remove("open"); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("devOverlay").classList.remove("open"); });
+
+/* метки справа от ника: OWNER у владельца, MEDIA после одобрения заявки */
+function nick(el, k, name) {
+  el.textContent = name;
+  const role = STAFF[k] ? STAFF[k].role : mediaDb.get().some(a => key(a.login) === k && a.status === "ok") ? "MEDIA" : "";
+  if (role) el.append(h("span", "badge " + role, role));
+}
+
+/* отзывы */
+const revDb = listDb("cx_reviews");
+let rating = 5;
+function renderReviews() {
+  const box = $("revList"); box.innerHTML = "";
+  const list = [{ login: "admin", name: "NightWawe", stars: 5, text: "йоу чит топчик пенит + обходит" }, ...revDb.get().filter(r => r.ok)];
+  list.forEach(r => {
+    const c = h("div", "rev notr"), n = h("b");
+    nick(n, key(r.login), r.name || r.login);
+    c.append(n, h("span", "gold", "★".repeat(r.stars)), h("p", null, r.text)); box.append(c);
+  });
+}
+function renderStars() {
+  $("stars").innerHTML = "";
+  for (let i = 1; i <= 5; i++) $("stars").append(btnEl("★", i <= rating ? "gold" : "", () => { rating = i; renderStars(); }));
+}
+$("revSend").onclick = () => {
+  const t = $("revText").value.trim(), m = $("revMsg");
+  if (t.length < 30) { m.textContent = "Минимум 30 символов"; m.className = "chk bad"; return; }
+  const all = revDb.get().filter(r => r.login !== curName());
+  all.push({ login: curName(), stars: rating, text: t, ok: false }); revDb.set(all);
+  $("revText").value = ""; m.textContent = "Отзыв отправлен на модерацию"; m.className = "chk ok";
+};
+function renderRevAdmin() {
+  if (!isAdmin()) return;
+  const box = $("pReviews"); box.innerHTML = "";
+  const all = revDb.get();
+  if (!all.length) box.append(h("div", "empty", "Отзывов пока нет"));
+  all.forEach((r, i) => {
+    const row = h("div", "urow"), info = h("div", "i");
+    info.append(h("b", null, r.login + " · " + "★".repeat(r.stars)), h("p", "psub", r.text));
+    const save = () => { revDb.set(all); renderRevAdmin(); renderReviews(); };
+    row.append(info);
+    if (!r.ok) row.append(btnEl("Одобрить", "btn sm primary", () => { r.ok = true; save(); }));
+    row.append(sureBtn("Удалить", () => { all.splice(i, 1); save(); })); box.append(row);
+  });
+}
+
+/* профиль */
+const avaKey = () => "cx_ava_" + store.cur();
+function renderAva() {
+  let src = null; try { src = localStorage.getItem(avaKey()); } catch {}
+  const a = $("ava"), inp = $("avaFile");
+  a.textContent = src ? "" : (curName() || "?")[0].toUpperCase(); a.append(inp);
+  a.style.backgroundImage = src ? `url(${src})` : "";
+}
+function setSub(on, until) {
+  $("pSub").textContent = on ? "Активна" : "Не активна"; $("pSub").className = "st " + (on ? "ok" : "no");
+  $("pUntil").textContent = !on ? "" : until ? "До: " + fmtDate(until) : "Навсегда";
+}
+async function openProfile() {
+  const k = store.cur(), u = store.users()[k] || {};
+  $("hiName").textContent = curName(); $("actMsg").textContent = ""; $("actKey").value = "";
+  nick($("pNick"), k, curName());
+  $("pMail").textContent = u.email || "—";
+  $("pDate").textContent = u.created ? new Date(u.created).toLocaleDateString("ru") : "—";
+  $("revMsg").textContent = ""; setSub(false); renderAva(); renderStars();
+  $("profOverlay").classList.add("open");
+  try { const me = (await api("/api/loader/users")).find(x => key(x.login) === k); if (me && store.cur() === k) setSub(me.paid, me.paid_until); } catch {}
+  const own = store.users()[k];
+  if (own?.until !== undefined && (own.until === null || own.until > Date.now()) && store.cur() === k) setSub(true, own.until);
+}
+const closeProfile = () => $("profOverlay").classList.remove("open");
+$("userBox").onclick = openProfile;
+$("profClose").onclick = closeProfile;
+$("logoutBtn").addEventListener("click", closeProfile);
+$("profOverlay").addEventListener("mousedown", e => { if (e.target === $("profOverlay")) closeProfile(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeProfile(); });
+$("pMediaBtn").onclick = () => { closeProfile(); openMedia(); };
+$("avaFile").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const d = await shrink(f); if (d) try { localStorage.setItem(avaKey(), d); } catch {}
+  renderAva();
+};
+$("actBtn").onclick = () => {
+  const v = $("actKey").value.trim().toUpperCase(), m = $("actMsg"), keys = keysDb.get(), users = store.users(), u = users[store.cur()];
+  const rec = keys.find(x => x.local && x.key === v && !x.used);
+  if (!u || !rec) { m.textContent = "Ключ не найден или уже использован"; m.className = "chk bad"; return; }
+  u.until = rec.days == null || u.until === null ? null : Math.max(u.until || 0, Date.now()) + rec.days * 864e5;
+  rec.used = true; keysDb.set(keys); store.save(users);
+  m.textContent = "✓ Ключ активирован"; m.className = "chk ok"; setSub(true, u.until);
+};
+
+/* чат (пока хранится в этом браузере) */
+const chatDb = listDb("cx_chat");
+function renderChat() {
+  const box = $("msgs"); box.innerHTML = "";
+  chatDb.get().forEach(x => {
+    const d = h("div", "msg"), n = h("b");
+    nick(n, key(x.login), x.login);
+    d.append(n, h("small", null, new Date(x.t).toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" })), h("p", null, x.text)); box.append(d);
+  });
+  box.scrollTop = box.scrollHeight;
+}
+const closeChat = () => $("chatOverlay").classList.remove("open");
+$("chatBtn").onclick = () => {
+  if (!store.cur()) return openModal("login", "Чтобы писать в чат, войдите в аккаунт.");
+  renderChat(); $("chatOverlay").classList.add("open"); $("msgs").scrollTop = 1e9; $("chatText").focus();
+};
+function sendChat() {
+  const text = $("chatText").value.trim(), k = store.cur();
+  if (!text || !k || store.users()[k]?.blocked) return;
+  chatDb.set([...chatDb.get(), { login: curName(), text, t: Date.now() }].slice(-100));
+  $("chatText").value = ""; renderChat();
+}
+$("chatSend").onclick = sendChat;
+$("chatText").onkeydown = e => { if (e.key === "Enter") sendChat(); };
+$("chatClose").onclick = closeChat;
+$("logoutBtn").addEventListener("click", closeChat);
+$("chatOverlay").addEventListener("mousedown", e => { if (e.target === $("chatOverlay")) closeChat(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeChat(); });
+addEventListener("storage", e => { if (e.key === "cx_chat") renderChat(); });
+
+renderReviews();
+$("devClose").addEventListener("click", () => { renderAuth(); renderReviews(); });
 
 /* оплата: ссылка на Telegram есть только у вошедших; гостю — просьба зарегистрироваться */
 function payClick(e, a) {
@@ -974,7 +1183,16 @@ document.querySelectorAll(".pay").forEach(a => {
 
 const root = document.documentElement;
 if (store.cur()) { if (lockedByOther(store.cur())) store.setCur(null); else claim(store.cur()); }
+function kickBlocked() {
+  const c = store.cur();
+  if (!c || STAFF[c] || !store.users()[c]?.blocked) return;
+  release(c); store.setCur(null); renderAuth();
+  $("profOverlay").classList.remove("open"); $("chatOverlay").classList.remove("open"); closeMedia();
+  openModal("login", "Вас заблокировали.");
+}
+addEventListener("storage", e => { if (e.key === "cx_users") kickBlocked(); });
 renderAuth();
+setTimeout(kickBlocked);
 
 /* ===== заявка на медиа ===== */
 const MIN_SUBS = 200, MIN_LIKES = 2000;
@@ -1095,6 +1313,132 @@ document.body.classList.add("lock");
 $("enterBtn").onclick = closeSplash;
 splash.addEventListener("click", closeSplash);
 setTimeout(closeSplash, 3600);
+
+/* ===== языки ===== */
+const DICT = Object.fromEntries(`Добро пожаловать в|Welcome to|Ласкаво просимо до
+Войти на сайт →|Enter site →|Увійти на сайт →
+Возможности|Features|Можливості
+Цены|Pricing|Ціни
+Медиа|Media|Медіа
+Контакты|Contacts|Контакти
+Войти|Log in|Увійти
+Вход|Log in|Вхід
+Регистрация|Sign up|Реєстрація
+Выйти|Log out|Вийти
+Панель|Panel|Панель
+Cloudex для Minecraft|Cloudex for Minecraft|Cloudex для Minecraft
+Лёгкий и стабильный клиент для версии 1.21.11. Оплата звёздами Telegram, ключ выдаётся в личных сообщениях.|A light, stable client for 1.21.11. Pay with Telegram Stars, get your key in DMs.|Легкий і стабільний клієнт для 1.21.11. Оплата зірками Telegram, ключ видається в особистих повідомленнях.
+Выбрать тариф|Choose a plan|Обрати тариф
+Создать аккаунт|Create account|Створити акаунт
+Подать на медиа|Apply for media|Подати на медіа
+Всё нужное в одном клиенте|Everything in one client|Все потрібне в одному клієнті
+Подробности и список функций можно изменить прямо в этом файле.|Fast, stable and supported.|Швидко, стабільно, з підтримкою.
+Быстрый запуск|Quick start|Швидкий запуск
+Установка занимает пару минут, лаунчер сам подготовит всё необходимое.|Setup takes a couple of minutes; the launcher prepares everything.|Встановлення триває кілька хвилин, лаунчер усе підготує сам.
+Стабильная работа|Stable|Стабільна робота
+Клиент обновляется вместе с игрой, без лишних вылетов.|The client updates with the game, without extra crashes.|Клієнт оновлюється разом із грою, без зайвих вильотів.
+Поддержка в Telegram|Telegram support|Підтримка в Telegram
+Отвечаем в личных сообщениях, помогаем с установкой и ключом.|We answer in DMs and help with setup and keys.|Відповідаємо в особистих, допомагаємо з установкою та ключем.
+Стань медиа Cloudex|Become Cloudex media|Стань медіа Cloudex
+Ведёшь TikTok? Подай заявку — получишь ключ и поддержку за обзоры клиента.|On TikTok? Apply and get a key and support for reviewing the client.|Ведеш TikTok? Подай заявку — отримаєш ключ і підтримку за огляди.
+Подходит только аккаунт TikTok|TikTok accounts only|Лише акаунт TikTok
+подписчиков на аккаунте|followers|підписників
+лайков на всех видео|likes across videos|лайків на всіх відео
+просмотров на видео — тоже подходит|views per video also qualifies|переглядів на відео — теж підходить
+Нужна ссылка на аккаунт и скриншоты профиля со статистикой.|Send your account link and stats screenshots.|Потрібні посилання на акаунт і скриншоти статистики.
+Цены в звёздах Telegram|Prices in Telegram Stars|Ціни в зірках Telegram
+Нажмите «Оплатить» — откроется личный чат в Telegram, где вы отправите звёзды и получите ключ.|Press “Pay” to open a Telegram chat, send Stars and get your key.|Натисніть «Оплатити» — відкриється чат у Telegram, надішліть зірки й отримайте ключ.
+Звёзды можно купить прямо в Telegram: Настройки → Мои звёзды.|Buy Stars in Telegram: Settings → My Stars.|Зірки можна купити в Telegram: Налаштування → Мої зірки.
+7 дней|7 days|7 днів
+30 дней|30 days|30 днів
+50 дней|50 days|50 днів
+Навсегда|Lifetime|Назавжди
+Популярный|Popular|Популярний
+★ звёзд|★ stars|★ зірок
+Оплатить|Pay|Оплатити
+Полный доступ к клиенту|Full client access|Повний доступ до клієнта
+Обновления на время подписки|Updates while subscribed|Оновлення на час підписки
+Приоритетная поддержка|Priority support|Пріоритетна підтримка
+Все будущие обновления|All future updates|Усі майбутні оновлення
+★ Отзывы пользователей|★ User reviews|★ Відгуки користувачів
+Телеграм клиента|Client Telegram|Телеграм клієнта
+Поддержка: @impnp|Support: @impnp|Підтримка: @impnp
+Вопросы по медиа|Media questions|Питання щодо медіа
+Написать в Telegram|Message us on Telegram|Написати в Telegram
+Личный кабинет|My account|Особистий кабінет
+Нажмите на аватар, чтобы сменить его|Click the avatar to change it|Натисніть на аватар, щоб змінити
+Почта|Email|Пошта
+Дата регистрации|Registered|Дата реєстрації
+Не привязан|Not linked|Не прив’язаний
+Отзыв о клиенте|Client review|Відгук про клієнт
+5 звёзд и текст от 30 символов. Отзыв проходит модерацию.|Up to 5 stars and at least 30 characters. Reviews are moderated.|До 5 зірок і текст від 30 символів. Відгук проходить модерацію.
+Расскажите, как вам клиент|Tell us about the client|Розкажіть, як вам клієнт
+Создать отзыв|Submit review|Створити відгук
+Минимум 30 символов|At least 30 characters|Мінімум 30 символів
+Отзыв отправлен на модерацию|Review sent for moderation|Відгук надіслано на модерацію
+Нужна помощь или есть вопросы?|Need help or have questions?|Потрібна допомога чи є питання?
+Поддержка|Support|Підтримка
+Хочу в медиа|Join media|Хочу в медіа
+После одобрения заявки рядом с ником появится метка MEDIA.|Once approved, a MEDIA tag appears next to your name.|Після схвалення біля ніка з’явиться мітка MEDIA.
+Заполнить заявку|Apply|Заповнити заявку
+Лаунчер|Launcher|Лаунчер
+Windows 10+ (x64) · Intel / AMD · 4 ГБ памяти|Windows 10+ (x64) · Intel / AMD · 4 GB RAM|Windows 10+ (x64) · Intel / AMD · 4 ГБ пам’яті
+Ключ подписки вводится в лаунчере.|Enter your key in the launcher.|Ключ вводиться в лаунчері.
+Активна|Active|Активна
+Не активна|Inactive|Не активна
+Логин|Username|Логін
+Пароль|Password|Пароль
+Повторите пароль|Repeat password|Повторіть пароль
+Заявка на медиа|Media application|Заявка на медіа
+Ссылка на аккаунт TikTok|TikTok account link|Посилання на акаунт TikTok
+Подписчики|Followers|Підписники
+Лайки|Likes|Лайки
+Просмотры на видео (в среднем)|Average views per video|Перегляди на відео (в середньому)
+Скриншоты профиля (до 4)|Profile screenshots (up to 4)|Скриншоти профілю (до 4)
+Комментарий (необязательно)|Comment (optional)|Коментар (необов’язково)
+Отправить заявку|Send application|Надіслати заявку
+Открыть Telegram|Open Telegram|Відкрити Telegram
+Чтобы оплатить, сначала зарегистрируйтесь или войдите в аккаунт.|Sign up or log in to pay.|Щоб оплатити, зареєструйтесь або увійдіть.
+Чтобы подать на медиа, сначала зарегистрируйтесь или войдите в аккаунт.|Sign up or log in to apply.|Щоб подати заявку, зареєструйтесь або увійдіть.
+Чат|Chat|Чат
+Общий чат|Global chat|Загальний чат
+С возвращением,|Welcome back,|З поверненням,
+Активация ключа|Activate key|Активація ключа
+Введите ключ подписки.|Enter your subscription key.|Введіть ключ підписки.
+Активировать|Activate|Активувати
+Напишите сообщение...|Write a message...|Напишіть повідомлення...
+Вас заблокировали.|You have been blocked.|Вас заблокували.
+Неверный логин или пароль.|Wrong username or password.|Неправильний логін або пароль.`.split("\n").map(l => { const [ru, en, ua] = l.split("|"); return [ru, { en, ua }]; }));
+const flag = b => `<svg width="18" height="12" viewBox="0 0 18 12">${b}</svg>`;
+const FLAGS = {
+  en: flag('<path fill="#012169" d="M0 0h18v12H0z"/><path stroke="#fff" stroke-width="2.4" d="M0 0l18 12M18 0L0 12"/><path stroke="#fff" stroke-width="4" d="M9 0v12M0 6h18"/><path stroke="#c8102e" stroke-width="2" d="M9 0v12M0 6h18"/>'),
+  ru: flag('<path fill="#fff" d="M0 0h18v4H0z"/><path fill="#0039a6" d="M0 4h18v4H0z"/><path fill="#d52b1e" d="M0 8h18v4H0z"/>'),
+  ua: flag('<path fill="#0057b7" d="M0 0h18v6H0z"/><path fill="#ffd700" d="M0 6h18v6H0z"/>')
+};
+let lang = "ru"; try { const v = localStorage.getItem("cx_lang"); if (FLAGS[v]) lang = v; } catch {}
+const seen = new WeakMap();
+function trNode(n, prop) {
+  const cur = n[prop]; let m = seen.get(n);
+  if (!m || m.out !== cur) m = { ru: cur };
+  const t = m.ru.trim(), hit = lang !== "ru" && DICT[t];
+  m.out = hit ? m.ru.replace(t, () => hit[lang]) : m.ru; seen.set(n, m);
+  if (n[prop] !== m.out) n[prop] = m.out;
+}
+function translate() {
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) if (!n.parentElement.closest("script,style,textarea,.notr:not(.badge)")) trNode(n, "nodeValue");
+  document.querySelectorAll("[placeholder]").forEach(e => trNode(e, "placeholder"));
+}
+function setLang(l) {
+  lang = l; try { localStorage.setItem("cx_lang", l); } catch {}
+  document.documentElement.lang = l === "ua" ? "uk" : l;
+  $("langBtn").innerHTML = FLAGS[l] + " " + l.toUpperCase(); $("langMenu").hidden = true; translate();
+}
+Object.keys(FLAGS).forEach(l => { const b = btnEl("", "", () => setLang(l)); b.innerHTML = FLAGS[l] + " " + l.toUpperCase(); $("langMenu").append(b); });
+$("langBtn").onclick = () => $("langMenu").hidden = !$("langMenu").hidden;
+document.addEventListener("click", e => { if (!e.target.closest(".lang")) $("langMenu").hidden = true; });
+setLang(lang);
+new MutationObserver(translate).observe(document.body, { childList: true, subtree: true, characterData: true });
 
 /* ===== появление при прокрутке ===== */
 const io = new IntersectionObserver(es => es.forEach(e => {
