@@ -289,6 +289,7 @@ header .logo img{height:24px}
 header .links{gap:18px;font-size:14px;white-space:nowrap}
 header .btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 13px;font-size:13px;white-space:nowrap;flex:none;border-color:rgba(255,255,255,.12)}
 header .btn[hidden]{display:none}
+.btn[hidden]{display:none}
 header .btn.user{color:var(--ink);background:rgba(255,255,255,.09);max-width:220px;overflow:hidden}
 header .btn:hover{transform:none}
 header .badge{font-size:9px;margin-left:2px}
@@ -636,7 +637,7 @@ function renderAuth() {
   if (store.cur() && !curName()) store.setCur(null);   // аккаунт удалён
   const u = curName();
   $("userBox").hidden = !u; $("logoutBtn").hidden = !u;
-  $("loginBtn").hidden = !!u; $("regBtn").hidden = !!u;
+  $("loginBtn").hidden = !!u; $("regBtn").hidden = !!u; $("regBtn2").hidden = !!u;
   $("devBtn").hidden = !isStaff();
   nick($("userBox"), store.cur(), u || "");
 }
