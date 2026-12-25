@@ -303,6 +303,14 @@ textarea{resize:none!important}
 #devOverlay .modal { min-height: 540px; transition: none !important; }
 #pKeys { min-height: 420px; }
 #pKeys > .btn:last-child{display:block;margin:28px auto 0}
+#devOverlay .modal{overflow-x:hidden}
+#adminTabs{flex-wrap:wrap;border-radius:18px}
+#adminTabs button{flex:1 0 auto}
+#devOverlay .ulist{grid-template-columns:minmax(0,1fr)}
+#pKeys .urow{flex-wrap:wrap}
+#pKeys .urow .i{flex:1 1 220px}
+#pKeys .urow b,#pKeys .urow span{white-space:normal;overflow-wrap:anywhere}
+#pKeys .urow .st{flex:none;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -890,12 +898,6 @@ async function renderKeys() {
     renderKeys();
   })));
   box.append(btns);
-
-  lastKeys.forEach(rec => {
-    const kb = h("div", "keybox"), kk = h("div", "k mono", rec.key);
-    kk.append(h("small", null, "Ключ на " + (rec.days == null ? "всё время (навсегда)" : rec.days + " дн.") + " · ещё не активирован — отправьте его человеку"));
-    kb.append(kk, copyBtn(rec.key, "btn sm primary")); box.append(kb);
-  });
 
   box.append(h("div", "sec", "Проверить ключ"));
   const kr2 = h("div", "krow"), inp2 = h("input", "mono");
