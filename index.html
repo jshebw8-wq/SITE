@@ -1128,7 +1128,7 @@ async function openProfile() {
   nick($("pNick"), k, curName());
   $("pMail").textContent = u.email || "—";
   $("pDate").textContent = u.created ? new Date(u.created).toLocaleDateString("ru") : "—";
-  $("revMsg").textContent = ""; setSub(false); renderAva(); renderStars();
+    $("revMsg").textContent = ""; $("pSub").textContent = "Проверка…"; $("pSub").className = "st"; $("pUntil").textContent = ""; renderAva(); renderStars();
   $("profOverlay").classList.add("open");
   try { const me = (await api("/api/loader/users")).find(x => key(x.login) === k); if (me && store.cur() === k) setSub(me.paid, me.paid_until); } catch {}
   const own = store.users()[k];
