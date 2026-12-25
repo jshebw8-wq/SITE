@@ -1131,10 +1131,7 @@ async function openProfile() {
     $("revMsg").textContent = ""; $("pSub").textContent = "Проверка…"; $("pSub").className = "st"; $("pUntil").textContent = ""; renderAva(); renderStars();
   $("profOverlay").classList.add("open");
   try { const me = (await api("/api/loader/users")).find(x => key(x.login) === k); if (me && store.cur() === k) setSub(me.paid, me.paid_until); } catch {}
-  const own = store.users()[k];
-  if (own?.until !== undefined && (own.until === null || own.until > Date.now()) && store.cur() === k) setSub(true, own.until);
-}
-const closeProfile = () => $("profOverlay").classList.remove("open");
+}  const closeProfile = () => $("profOverlay").classList.remove("open");
 $("userBox").onclick = openProfile;
 $("profClose").onclick = closeProfile;
 $("logoutBtn").addEventListener("click", closeProfile);
