@@ -125,7 +125,7 @@ export default async function handler(req, res) {
       return res.json({ ok: true });
     }
 
-    if (route === '/loader/status') {
+       if (route === '/loader/status') {
       const r = await fetch(`${url}/rest/v1/settings?id=eq.1`, { headers });
       const data = await r.json();
       const s = Array.isArray(data) ? (data[0] || {}) : {};
@@ -133,7 +133,9 @@ export default async function handler(req, res) {
         maintenance: !!s.maintenance,
         message: s.maintenance_message || 'Ой, тех. работы',
         free_status: s.free_status || 'active',
-        paid_status: s.paid_status || 'active'
+        paid_status: s.paid_status || 'active',
+        loader_version: s.loader_version || '1.0',
+        loader_url: s.loader_url || ''
       });
     }
 
@@ -147,7 +149,9 @@ export default async function handler(req, res) {
           maintenance: !!body.maintenance,
           maintenance_message: body.maintenance_message || 'Ой, тех. работы',
           free_status: body.free_status || 'active',
-          paid_status: body.paid_status || 'active'
+          paid_status: body.paid_status || 'active',
+          loader_version: body.loader_version || '1.0',
+          loader_url: body.loader_url || ''
         })
       });
       if (!r.ok) {
