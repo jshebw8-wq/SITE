@@ -1311,7 +1311,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") closeChat();
 addEventListener("storage", e => { if (e.key === "cx_chat") renderChat(); });
 
 renderReviews();
-$("devClose").addEventListener("click", () => { renderAuth(); renderReviews(); });
+$("devClose").addEventListener("click", () => { $("devOverlay").classList.remove("open"); renderAuth(); renderReviews(); });
 
 /* оплата: ссылка на Telegram есть только у вошедших; гостю — просьба зарегистрироваться */
 function payClick(e, a) {
