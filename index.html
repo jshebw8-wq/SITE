@@ -1110,11 +1110,26 @@ function renderLoader() {
     if (!list.length) ulist.append(h("div", "empty", "Пользователей пока нет"));
     list.forEach(u => {
       paid[u.login] = !!u.paid;
-      const row = h("div", "urow"), info = h("div", "i");
-      info.append(h("b", null, u.login), h("span", null, u.paid ? (u.paid_until ? "Подписка активна до " + fmtDate(u.paid_until) : "Подписка активна (навсегда)") : "Без подписки"));
+          const row = h("div", "urow"), info = h("div", "i");
+      const subTxt = u.paid ? (u.paid_until ? "Подписка активна до " + fmtDate(u.paid_until) : "Подписка: Навсегда") : "Без подписки";
+      info.append(h("b", null, u.login), h("span", null, subTxt + (u.hwid ? " · HWID: " + u.hwid : " · HWID не привязан")));
+      row.append(info);
+      if (u.hwid) {
+        row.append(btnEl("Сброс HWID", "btn sm", async () => {
+          if (!pw.value && !devTokenCache) return setStatus("Введите пароль разработчика в поле ниже и нажмите «Сброс HWID» снова.", false);
+          let tok = devTokenCache;
+          if (!tok) {
+            const r = await api("/api/dev/login", { method: "POST", body: { login: store.cur(), password: pw.value } });
+            tok = r.token;
+          }
+          await api("/api/loader/reset-hwid", { method: "POST", token: tok, body: { login: u.login } });
+          setStatus("✓ HWID игрока " + u.login + " сброшен!", true);
+          renderLoader();
+        }));
+      }
       const s2 = h("label", "switch"), c2 = h("input"); c2.type = "checkbox"; c2.checked = !!u.paid;
       c2.onchange = () => paid[u.login] = c2.checked; s2.append(c2, h("i"));
-      row.append(info, s2); ulist.append(row);
+      row.append(s2); ulist.append(row);
     });
 
     /* Подтверждение паролем + сохранение */
@@ -1128,7 +1143,8 @@ function renderLoader() {
         if (!token) throw new Error("Неверный пароль разработчика.");
         await api("/api/loader/config", { method: "POST", token, body: {
           maintenance: draft.maintenance, maintenance_message: draft.maintenance_message,
-          free_status: draft.free_status, paid_status: draft.paid_status, paid
+          free_status: draft.free_status, paid_status: draft.paid_status,
+          loader_version: draft.loader_version, loader_url: draft.loader_url, paid
         } });
         pw.value = ""; setStatus("✓ Сохранено", true);
         syncUsers();
@@ -1139,20 +1155,6 @@ function renderLoader() {
   });
 }
 
-/* --- вкладки и открытие --- */
-function showTab(t) {
-  if (!isAdmin()) t = "players";
-  [["media", "pMedia", renderMedia], ["players", "pPlayers", renderPlayers], ["keys", "pKeys", renderKeys], ["loader", "pLoader", renderLoader], ["reviews", "pReviews", renderRevAdmin]].forEach(([n, id, fn]) => {
-    $(id).hidden = n !== t;
-    document.querySelector('#adminTabs [data-t="' + n + '"]').classList.toggle("on", n === t);
-    if (n === t) fn();
-  });
-}
-document.querySelectorAll("#adminTabs button").forEach(b => b.onclick = () => showTab(b.dataset.t));
-$("devBtn").onclick = () => {
-  if (!isStaff()) return;
-  document.querySelectorAll('#adminTabs [data-t="media"],#adminTabs [data-t="keys"],#adminTabs [data-t="loader"],#adminTabs [data-t="reviews"]').forEach(b => b.hidden = !isAdmin());
-  syncUsers();
   showTab(isAdmin() ? "media" : "players");
   $("devOverlay").classList.add("open");
 };
