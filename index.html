@@ -551,7 +551,7 @@ textarea{resize:none!important}
     </section>
 
     <section class="pv-pane pv-p2" style="padding:0">
-      <div class="psub">5 звёзд и текст от 30 символов. Отзыв проходит модерацию.</div>
+      <div class="psub">5 звёзд и текст от 3 символов. Отзыв проходит модерацию.</div>
       <div id="stars" class="notr"></div>
       <textarea id="revText" maxlength="300" placeholder="Расскажите, как вам клиент"></textarea>
       <div class="chk" id="revMsg"></div>
@@ -1185,7 +1185,7 @@ let revW = innerWidth;
 addEventListener("resize", () => { if (innerWidth !== revW) { revW = innerWidth; renderReviews(); } });
 $("revSend").onclick = () => {
   const t = $("revText").value.trim(), m = $("revMsg");
-  if (t.length < 30) { m.textContent = "Минимум 30 символов"; m.className = "chk bad"; return; }
+  if (t.length < 3) { m.textContent = "Минимум 3 символа"; m.className = "chk bad"; return; }
   const all = revDb.get();
   all.push({ login: curName(), stars: rating, text: t, ok: false }); revDb.set(all);
   $("revText").value = ""; m.textContent = "Отзыв отправлен на модерацию"; m.className = "chk ok";
@@ -1488,10 +1488,10 @@ Cloudex для Minecraft|Cloudex for Minecraft|Cloudex для Minecraft
 Дата регистрации|Registered|Дата реєстрації
 Не привязан|Not linked|Не прив’язаний
 Отзыв о клиенте|Client review|Відгук про клієнт
-5 звёзд и текст от 30 символов. Отзыв проходит модерацию.|Up to 5 stars and at least 30 characters. Reviews are moderated.|До 5 зірок і текст від 30 символів. Відгук проходить модерацію.
+5 звёзд и текст от 3 символов. Отзыв проходит модерацию.|Up to 5 stars and at least 3 characters. Reviews are moderated.|До 5 зірок і текст від 3 символів. Відгук проходить модерацію.
 Расскажите, как вам клиент|Tell us about the client|Розкажіть, як вам клієнт
 Создать отзыв|Submit review|Створити відгук
-Минимум 30 символов|At least 30 characters|Мінімум 30 символів
+Минимум 3 символа|At least 3 characters|Мінімум 3 символи
 Отзыв отправлен на модерацию|Review sent for moderation|Відгук надіслано на модерацію
 Нужна помощь или есть вопросы?|Need help or have questions?|Потрібна допомога чи є питання?
 Поддержка|Support|Підтримка
