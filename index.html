@@ -1151,13 +1151,15 @@ function renderLoader() {
       } catch (e) { setStatus("✗ " + e.message, false); }
       finally { saveBtn.disabled = false; }
     });
-    save.append(pw, saveBtn); box.append(save, status);
-  };
+       save.append(pw, saveBtn); box.append(save, status);
+  });
 }
 
+function openDev() {
   showTab(isAdmin() ? "media" : "players");
   $("devOverlay").classList.add("open");
-$("devClose").onclick = () => $("devOverlay").classList.remove("open");
+}
+
 $("devOverlay").addEventListener("mousedown", e => { if (e.target === $("devOverlay")) $("devOverlay").classList.remove("open"); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("devOverlay").classList.remove("open"); });
 
