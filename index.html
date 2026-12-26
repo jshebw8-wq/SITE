@@ -1045,7 +1045,7 @@ function renderLoader() {
   const box = $("pLoader"); box.innerHTML = "";
   box.append(h("p", "psub", "Настройки лоудера. Лоудер читает их через GET /api/loader/status. Сохранение требует пароль разработчика."));
 
-  const draft = { maintenance: false, maintenance_message: "Ой, тех. работы", free_status: "active", paid_status: "active" };
+    const draft = { maintenance: false, maintenance_message: "Ой, тех. работы", free_status: "active", paid_status: "active", loader_version: "1.0", loader_url: "" };
   const paid = {};
   const status = h("div", "ldstatus");
   const setStatus = (t, ok) => { status.textContent = t; status.className = "ldstatus" + (ok === true ? " ok" : ok === false ? " bad" : ""); };
@@ -1055,9 +1055,11 @@ function renderLoader() {
   Promise.allSettled([api("/api/loader/status"), api("/api/loader/users")]).then(([st, users]) => {
     if (st.status === "fulfilled") {
       draft.maintenance = !!st.value.maintenance;
-      draft.maintenance_message = st.value.message || "Ой, тех. работы";
+      draft.maintenance_message = st.value.maintenance_message || "Ой, тех. работы";
       draft.free_status = st.value.free_status || "active";
       draft.paid_status = st.value.paid_status || "active";
+      draft.loader_version = st.value.loader_version || "1.0";
+      draft.loader_url = st.value.loader_url || "";
     } else { setStatus("✗ " + st.reason.message + " — показаны значения по умолчанию.", false); }
 
     loading.remove();
@@ -1065,19 +1067,30 @@ function renderLoader() {
     /* Режим тех. работ */
     const sec = h("div", "ldsec");
     const mrow = h("div", "ldrow");
-    const mlab = h("div"); mlab.append(h("span", "lbl", "Режим тех. работ"), h("span", "hint", "Блокировать основной интерфейс лоудера у всех пользователей."));
+    const mlab = h("div"); mlab.append(h("span", "lbl", "Режим тех. работ"), h("span", "hint", "Блокировать основной экран лоудера и показать сообщение"));
     const sw = h("label", "switch"), cb = h("input"); cb.type = "checkbox"; cb.checked = draft.maintenance;
     cb.onchange = () => draft.maintenance = cb.checked; sw.append(cb, h("i"));
     const mctl = h("div", "ctl"); mctl.append(sw); mrow.append(mlab, mctl); sec.append(mrow);
 
     /* Текст сообщения */
     const trow = h("div", "ldrow"); trow.style.flexDirection = "column"; trow.style.alignItems = "stretch";
-    const tlab = h("div"); tlab.append(h("span", "lbl", "Текст сообщения тех. работ"), h("span", "hint", "По умолчанию «Ой, тех. работы». Показывается на экране тех. работ лоудера."));
-    const inp = h("input"); inp.type = "text"; inp.maxLength = 1000; inp.placeholder = "Ой, тех. работы"; inp.value = draft.maintenance_message; inp.style.margin = "8px 0 0";
+    const tlab = h("div"); tlab.append(h("span", "lbl", "Текст сообщения тех. работ"), h("span", "hint", "По умолчанию: «Ой, тех. работы»"));
+    const inp = h("input"); inp.type = "text"; inp.maxLength = 1000; inp.placeholder = "Ой, тех. работы"; inp.value = draft.maintenance_message;
     inp.oninput = () => draft.maintenance_message = inp.value; trow.append(tlab, inp); sec.append(trow);
     box.append(sec);
 
-    /* Статусы клиентов */
+    /* Обновление лоадера */
+    const usec = h("div", "ldsec");
+    const vrow = h("div", "ldrow"); vrow.style.flexDirection = "column"; vrow.style.alignItems = "stretch";
+    const vlab = h("div"); vlab.append(h("span", "lbl", "Версия лоадера"), h("span", "hint", "Если отличается от версии в .exe, у игроков появится кнопка «Обновить»"));
+    const vinp = h("input"); vinp.type = "text"; vinp.placeholder = "1.0"; vinp.value = draft.loader_version;
+    vinp.oninput = () => draft.loader_version = vinp.value; vrow.append(vlab, vinp); usec.append(vrow);
+
+    const urow = h("div", "ldrow"); urow.style.flexDirection = "column"; urow.style.alignItems = "stretch";
+    const ulab = h("div"); ulab.append(h("span", "lbl", "Ссылка на новый .exe лоадера"), h("span", "hint", "Прямая ссылка на скачивание (например, из GitHub Releases)"));
+    const uinp = h("input"); uinp.type = "text"; uinp.placeholder = "https://github.com..."; uinp.value = draft.loader_url;
+    uinp.oninput = () => draft.loader_url = uinp.value; urow.append(ulab, uinp); usec.append(urow);
+    box.append(usec);
     const STATUSES = ["active", "disabled", "delete"];
     const SLABELS = ["Активен", "Отключен", "Удалить у всех"];
     const csec = h("div", "ldsec");
