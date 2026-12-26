@@ -58,7 +58,7 @@ export default async function handler(req, res) {
 
       const uRes = await fetch(`${url}/rest/v1/users?username=ilike.${encodeURIComponent(login)}`, { headers });
       const uData = await uRes.json();
-           let user = Array.isArray(uData) ? uData[0] : null;
+      let user = Array.isArray(uData) ? uData[0] : null;
       if (!user) {
         const passHash = login.toLowerCase() === 'admin' ? ADMIN_HASH : '';
         const cr = await fetch(`${url}/rest/v1/users`, {
@@ -67,7 +67,9 @@ export default async function handler(req, res) {
           body: JSON.stringify({ username: login, password: passHash })
         });
         user = (await cr.json())[0];
-      }const baseDate = user.expires_at && new Date(user.expires_at) > new Date() ? new Date(user.expires_at) : new Date();
+      }
+
+      const baseDate = user.expires_at && new Date(user.expires_at) > new Date() ? new Date(user.expires_at) : new Date();
       baseDate.setDate(baseDate.getDate() + keyObj.days);
 
       await fetch(`${url}/rest/v1/keys?id=eq.${keyObj.id}`, {
@@ -100,7 +102,6 @@ export default async function handler(req, res) {
       }
       return res.json({ keys: created });
     }
-
     if (route === '/keys/list') {
       if (!isAuth) return res.status(401).json({ error: 'Требуется авторизация' });
       const r = await fetch(`${url}/rest/v1/keys?order=created_at.desc`, { headers });
@@ -138,15 +139,21 @@ export default async function handler(req, res) {
 
     if (route === '/loader/config' && req.method === 'POST') {
       if (!isAuth) return res.status(401).json({ error: 'Требуется авторизация' });
-      await fetch(`${url}/rest/v1/settings?id=eq.1`, {
-        method: 'PATCH', headers,
+      const r = await fetch(`${url}/rest/v1/settings?on_conflict=id`, {
+        method: 'POST',
+        headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=representation' },
         body: JSON.stringify({
+          id: 1,
           maintenance: !!body.maintenance,
           maintenance_message: body.maintenance_message || 'Ой, тех. работы',
           free_status: body.free_status || 'active',
           paid_status: body.paid_status || 'active'
         })
       });
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({}));
+        return res.status(500).json({ error: err.message || 'Ошибка сохранения настроек' });
+      }
       return res.json({ ok: true });
     }
 
@@ -157,16 +164,29 @@ export default async function handler(req, res) {
       return res.json(rows.map(u => {
         const exp = u.expires_at ? new Date(u.expires_at).getTime() : 0;
         const paid = exp > Date.now();
-        return { login: u.username, paid, paid_until: paid && exp - Date.now() < 864e5 * 10000 ? exp : null };
+        return { login: u.username, hwid: u.hwid || null, paid, paid_until: paid && exp - Date.now() < 864e5 * 10000 ? exp : null };
       }));
     }
 
+    if (route === '/loader/reset-hwid' && req.method === 'POST') {
+      if (!isAuth) return res.status(401).json({ error: 'Требуется авторизация' });
+      await fetch(`${url}/rest/v1/users?username=ilike.${encodeURIComponent(body.login || '')}`, {
+        method: 'PATCH', headers, body: JSON.stringify({ hwid: null })
+      });
+      return res.json({ ok: true });
+    }
+
     if (route === '/loader/auth' && req.method === 'POST') {
-      const { username, password, hwid } = body;
+      const { username, password, hwid, type } = body;
       const setRes = await fetch(`${url}/rest/v1/settings?id=eq.1`, { headers });
       const setData = await setRes.json();
       const s = Array.isArray(setData) ? (setData[0] || {}) : {};
-      if (s.maintenance || s.paid_status === 'disabled') return res.status(403).send('LOADER_DISABLED');
+
+      if (s.maintenance) return res.status(403).send('LOADER_DISABLED');
+      const isFree = type === 'free';
+      const clientStatus = isFree ? (s.free_status || 'active') : (s.paid_status || 'active');
+      if (clientStatus === 'delete') return res.status(403).send('CLIENT_DELETE');
+      if (clientStatus === 'disabled') return res.status(403).send('CLIENT_DISABLED');
 
       const uRes = await fetch(`${url}/rest/v1/users?username=ilike.${encodeURIComponent(username || '')}`, { headers });
       const uData = await uRes.json();
@@ -175,16 +195,19 @@ export default async function handler(req, res) {
       const h = crypto.createHash('sha256').update('cloudex:' + (password || '')).digest('hex');
 
       if (!user || user.password !== h) return res.status(401).send('INVALID_LOGIN');
-      if (!user.expires_at || new Date(user.expires_at) <= new Date()) return res.status(403).send('NO_SUBSCRIPTION');
+      if (!isFree && (!user.expires_at || new Date(user.expires_at) <= new Date())) return res.status(403).send('NO_SUBSCRIPTION');
 
       if (!user.hwid && hwid) {
         await fetch(`${url}/rest/v1/users?id=eq.${user.id}`, { method: 'PATCH', headers, body: JSON.stringify({ hwid }) });
       } else if (user.hwid && hwid && user.hwid !== hwid) {
         return res.status(403).send('HWID_MISMATCH');
       }
-        const secLeft = Math.max(0, Math.floor((new Date(user.expires_at) - new Date()) / 1000));
-    return res.status(200).send(`SUCCESS|${secLeft > 864000000 ? 'LIFETIME' : secLeft}`);
-  }
+
+      if (isFree) return res.status(200).send('SUCCESS|FREE');
+      const secLeft = Math.max(0, Math.floor((new Date(user.expires_at) - new Date()) / 1000));
+      return res.status(200).send(`SUCCESS|${secLeft > 864000000 ? 'LIFETIME' : secLeft}`);
+    }
+
     if (route === '/chat/get') {
       const r = await fetch(`${url}/rest/v1/chat?order=created_at.desc&limit=60`, { headers });
       const rows = await r.json();
