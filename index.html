@@ -1155,7 +1155,7 @@ function renderLoader() {
   });
 }
 
-function openDev() {
+$("devBtn").onclick = () => {
   showTab(isAdmin() ? "media" : "players");
   $("devOverlay").classList.add("open");
 }
