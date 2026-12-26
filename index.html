@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+ <!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
@@ -312,6 +312,59 @@ textarea{resize:none!important}
 #pKeys .urow b,#pKeys .urow span{white-space:normal;overflow-wrap:anywhere}
 #pKeys .urow .st{flex:none;white-space:nowrap}
 </style>
+<style>
+/* ===== полоса прокрутки (весь сайт) ===== */
+*::-webkit-scrollbar{width:10px;height:10px}
+*::-webkit-scrollbar-track{background:transparent}
+*::-webkit-scrollbar-button{display:none}
+*::-webkit-scrollbar-thumb{background:linear-gradient(#e8f5ff,#6f9fc4);border:3px solid transparent;background-clip:padding-box;border-radius:99px}
+*::-webkit-scrollbar-thumb:hover{border-width:2px}
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:#8fb8d8 transparent}}
+
+/* ===== профиль Cloudex ===== */
+#profOverlay .modal{max-width:860px;height:min(590px,92vh);max-height:92vh;padding:0;overflow:hidden;display:grid;grid-template-columns:270px minmax(0,1fr);background:#0a0c10;border:1px solid #243040;border-radius:28px}
+#profOverlay .x{z-index:3}
+
+/* левая часть: зимнее небо */
+.pv-side{display:flex;flex-direction:column;align-items:center;text-align:center;padding:34px 22px 22px;overflow:auto;border-right:1px solid #243040;
+  background:radial-gradient(circle at 18% 12%,#fff 0 1.5px,transparent 2px),radial-gradient(circle at 82% 24%,#fff9 0 2px,transparent 3px),radial-gradient(circle at 12% 46%,#fff6 0 1px,transparent 2px),radial-gradient(circle at 90% 52%,#fff7 0 1.5px,transparent 2px),linear-gradient(#1b2b40,#0d131d 55%,#0a0c10)}
+#profOverlay .ava{width:118px;height:118px;margin:0;font-size:42px;border:3px solid #56606d;border-radius:46% 54% 50% 50%/55% 52% 48% 45%;background-color:#06080b;background-position:center;transition:border-radius .5s,transform .3s}
+#profOverlay .ava:hover{border-radius:50%;transform:scale(1.04)}
+#profOverlay .pv-side:has(#pSub.ok) .ava{border-color:#bfe3ff;box-shadow:0 0 34px -4px #7fc4ff80}
+#profOverlay #pNick{margin-top:16px;font-size:24px;font-weight:600;overflow-wrap:anywhere}
+.pv-status{display:flex;align-items:center;gap:8px;margin-top:10px}
+#profOverlay #pUntil{margin:0}
+.pv-info{width:100%;margin:auto 0 0;padding-top:22px;font-size:13px;text-align:left}
+.pv-info div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #ffffff17}
+.pv-info dt{color:var(--muted)}
+.pv-info dd{margin:0;text-align:right;overflow-wrap:anywhere}
+
+/* правая часть */
+.pv-main{padding:30px 30px 26px;overflow:auto;min-height:0}
+#profOverlay .pv-main h3{font-size:26px;padding-right:36px}
+.pv-main input[type=radio]{position:absolute;opacity:0;width:1px;height:1px}
+.pv-tabs{display:flex;gap:22px;margin:22px 0;border-bottom:1px solid #243040;overflow-x:auto;overflow-y:hidden}
+.pv-tabs label{margin:0;padding:0 0 12px;white-space:nowrap;cursor:pointer;border-bottom:2px solid transparent;transition:color .2s,border-color .2s}
+.pv-pane{display:none}
+#pv1:checked~.pv-p1,#pv2:checked~.pv-p2,#pv3:checked~.pv-p3{display:block}
+#pv1:checked~.pv-tabs [for=pv1],#pv2:checked~.pv-tabs [for=pv2],#pv3:checked~.pv-tabs [for=pv3]{color:var(--ink);border-color:#bfe3ff}
+#pv1:focus-visible~.pv-tabs [for=pv1],#pv2:focus-visible~.pv-tabs [for=pv2],#pv3:focus-visible~.pv-tabs [for=pv3]{outline:2px solid #bfe3ff}
+#profOverlay #actKey{margin-top:14px;padding:18px;text-align:center;font-size:18px;letter-spacing:.12em;border:1.5px dashed #46627d;border-radius:16px;background:#0e141d}
+#profOverlay #actKey:focus{border-style:solid;border-color:#bfe3ff}
+#profOverlay .modal .btn{margin-top:12px;border-radius:14px;text-align:center;display:block}
+#profOverlay .modal .btn.primary{background:#bfe3ff;border-color:#bfe3ff;color:#07121d}
+.pv-note{margin-top:22px;padding:16px 0 0;border-top:1px solid #243040}
+#profOverlay #stars{margin-top:10px}
+#profOverlay #stars button{font-size:32px;padding:0 3px;transition:transform .15s}
+#profOverlay #stars button:hover{transform:scale(1.2)}
+#profOverlay #revText{margin-top:10px;height:130px;background:#0e141d}
+
+@media (max-width:680px){
+  #profOverlay .modal{display:block;overflow:auto}
+  .pv-side{border-right:0;border-bottom:1px solid #243040;overflow:visible}
+  .pv-main{overflow:visible;padding:24px 18px}
+}
+</style>
 </head>
 <body>
 <div id="progress"></div>
@@ -462,16 +515,58 @@ textarea{resize:none!important}
 </div>
 <div class="overlay" id="profOverlay" role="dialog" aria-modal="true"><div class="modal">
   <button class="x" id="profClose" aria-label="Закрыть">×</button>
-  <div class="card hi"><span class="psub">Личный кабинет</span><h3>С возвращением, <span class="notr" id="hiName"></span></h3><div class="psub">Все данные, настройки и возможности в одном месте!</div></div>
-  <div class="card me"><label class="ava notr" id="ava"><input type="file" id="avaFile" accept="image/*" hidden></label>
-    <div><div class="notr" id="pNick"></div><span class="st" id="pSub"></span><div class="psub" id="pUntil"></div><div class="psub">Нажмите на аватар, чтобы сменить его</div></div></div>
-  <div class="card"><b>Активация ключа</b><div class="psub">Введите ключ подписки.</div><input id="actKey" class="mono" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off"><div class="chk" id="actMsg"></div><button class="btn primary" id="actBtn" type="button">Активировать</button></div>
-  <div class="trio"><div class="card"><b>Почта</b><span class="notr" id="pMail"></span></div><div class="card"><b>Дата регистрации</b><span class="notr" id="pDate"></span></div><div class="card"><b>HWID</b><span>Не привязан</span></div></div>
-  <div class="card"><b>Отзыв о клиенте</b><div class="psub">5 звёзд и текст от 30 символов. Отзыв проходит модерацию.</div>
-    <div id="stars" class="notr"></div><textarea id="revText" maxlength="300" placeholder="Расскажите, как вам клиент"></textarea><div class="chk" id="revMsg"></div><button class="btn primary" id="revSend" type="button">Создать отзыв</button></div>
-  <div class="card"><b>Нужна помощь или есть вопросы?</b><a class="btn" href="https://t.me/impnp" target="_blank" rel="noopener">Поддержка</a></div>
-  <div class="card"><b>Хочу в медиа</b><div class="psub">После одобрения заявки рядом с ником появится метка MEDIA.</div><button class="btn primary" id="pMediaBtn" type="button">Заполнить заявку</button></div>
-  <div class="card"><b>Лаунчер</b><div class="psub">Windows 10+ (x64) · Intel / AMD · 4 ГБ памяти</div><div class="psub">Ключ подписки вводится в лаунчере.</div></div>
+
+  <aside class="pv-side">
+    <label class="ava notr" id="ava"><input type="file" id="avaFile" accept="image/*" hidden></label>
+    <div class="notr" id="pNick"></div>
+    <div class="pv-status"><span class="st" id="pSub"></span><span class="psub" id="pUntil"></span></div>
+    <div class="psub">Нажмите на аватар, чтобы сменить его</div>
+    <dl class="pv-info">
+      <div><dt>Почта</dt><dd class="notr" id="pMail"></dd></div>
+      <div><dt>Дата регистрации</dt><dd class="notr" id="pDate"></dd></div>
+      <div><dt>HWID</dt><dd>Не привязан</dd></div>
+    </dl>
+  </aside>
+
+  <div class="pv-main">
+    <h3><span>С возвращением,</span> <span class="notr" id="hiName"></span></h3>
+    <input type="radio" name="pv" id="pv1" checked>
+    <input type="radio" name="pv" id="pv2">
+    <input type="radio" name="pv" id="pv3">
+    <div class="pv-tabs">
+      <label for="pv1">Активация ключа</label>
+      <label for="pv2">Отзыв о клиенте</label>
+      <label for="pv3">Поддержка</label>
+    </div>
+
+    <section class="pv-pane pv-p1" style="padding:0">
+      <div class="psub">Введите ключ подписки.</div>
+      <input id="actKey" class="mono" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off">
+      <div class="chk" id="actMsg"></div>
+      <button class="btn primary" id="actBtn" type="button">Активировать</button>
+      <div class="pv-note"><b>Лаунчер</b>
+        <div class="psub">Windows 10+ (x64) · Intel / AMD · 4 ГБ памяти</div>
+        <div class="psub">Ключ подписки вводится в лаунчере.</div>
+      </div>
+    </section>
+
+    <section class="pv-pane pv-p2" style="padding:0">
+      <div class="psub">5 звёзд и текст от 30 символов. Отзыв проходит модерацию.</div>
+      <div id="stars" class="notr"></div>
+      <textarea id="revText" maxlength="300" placeholder="Расскажите, как вам клиент"></textarea>
+      <div class="chk" id="revMsg"></div>
+      <button class="btn primary" id="revSend" type="button">Создать отзыв</button>
+    </section>
+
+    <section class="pv-pane pv-p3" style="padding:0">
+      <b>Нужна помощь или есть вопросы?</b>
+      <a class="btn" href="https://t.me/impnp" target="_blank" rel="noopener">Поддержка</a>
+      <div class="pv-note"><b>Хочу в медиа</b>
+        <div class="psub">После одобрения заявки рядом с ником появится метка MEDIA.</div>
+        <button class="btn primary" id="pMediaBtn" type="button">Заполнить заявку</button>
+      </div>
+    </section>
+  </div>
 </div></div>
 <div class="overlay" id="chatOverlay" role="dialog" aria-modal="true"><div class="modal">
   <button class="x" id="chatClose" aria-label="Закрыть">×</button><h3>Общий чат</h3><div class="psub">До 500 символов</div>
@@ -1128,10 +1223,13 @@ async function openProfile() {
   nick($("pNick"), k, curName());
   $("pMail").textContent = u.email || "—";
   $("pDate").textContent = u.created ? new Date(u.created).toLocaleDateString("ru") : "—";
-    $("revMsg").textContent = ""; $("pSub").textContent = "Проверка…"; $("pSub").className = "st"; $("pUntil").textContent = ""; renderAva(); renderStars();
+  $("revMsg").textContent = ""; setSub(false); renderAva(); renderStars();
   $("profOverlay").classList.add("open");
   try { const me = (await api("/api/loader/users")).find(x => key(x.login) === k); if (me && store.cur() === k) setSub(me.paid, me.paid_until); } catch {}
-}  const closeProfile = () => $("profOverlay").classList.remove("open");
+  const own = store.users()[k];
+  if (own?.until !== undefined && (own.until === null || own.until > Date.now()) && store.cur() === k) setSub(true, own.until);
+}
+const closeProfile = () => $("profOverlay").classList.remove("open");
 $("userBox").onclick = openProfile;
 $("profClose").onclick = closeProfile;
 $("logoutBtn").addEventListener("click", closeProfile);
