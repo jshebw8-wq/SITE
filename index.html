@@ -1080,17 +1080,17 @@ function renderLoader() {
     box.append(sec);
 
     /* Обновление лоадера */
-    const usec = h("div", "ldsec");
-    const vrow = h("div", "ldrow"); vrow.style.flexDirection = "column"; vrow.style.alignItems = "stretch";
-    const vlab = h("div"); vlab.append(h("span", "lbl", "Версия лоадера"), h("span", "hint", "Если отличается от версии в .exe, у игроков появится кнопка «Обновить»"));
-    const vinp = h("input"); vinp.type = "text"; vinp.placeholder = "1.0"; vinp.value = draft.loader_version;
-    vinp.oninput = () => draft.loader_version = vinp.value; vrow.append(vlab, vinp); usec.append(vrow);
+ const updSec = h("div", "ldsec");
+ const vrow = h("div", "ldrow"); vrow.style.flexDirection = "column"; vrow.style.alignItems = "stretch";
+ const vlab = h("div"); vlab.append(h("span", "lbl", "Версия лоадера"), h("span", "hint", "Если отличается от версии в .exe, у игроков появится кнопка «Обновить»"));
+ const vinp = h("input"); vinp.type = "text"; vinp.placeholder = "1.0"; vinp.value = draft.loader_version;
+ vinp.oninput = () => draft.loader_version = vinp.value; vrow.append(vlab, vinp); updSec.append(vrow);
 
-    const urow = h("div", "ldrow"); urow.style.flexDirection = "column"; urow.style.alignItems = "stretch";
-    const ulab = h("div"); ulab.append(h("span", "lbl", "Ссылка на новый .exe лоадера"), h("span", "hint", "Прямая ссылка на скачивание (например, из GitHub Releases)"));
-    const uinp = h("input"); uinp.type = "text"; uinp.placeholder = "https://github.com..."; uinp.value = draft.loader_url;
-    uinp.oninput = () => draft.loader_url = uinp.value; urow.append(ulab, uinp); usec.append(urow);
-    box.append(usec);
+ const urow = h("div", "ldrow"); urow.style.flexDirection = "column"; urow.style.alignItems = "stretch";
+ const ulab = h("div"); ulab.append(h("span", "lbl", "Ссылка на новый .exe лоадера"), h("span", "hint", "Прямая ссылка на скачивание (например, из GitHub Releases)"));
+ const uinp = h("input"); uinp.type = "text"; uinp.placeholder = "https://github.com..."; uinp.value = draft.loader_url;
+ uinp.oninput = () => draft.loader_url = uinp.value; urow.append(ulab, uinp); updSec.append(urow);
+ box.append(updSec);
     const STATUSES = ["active", "disabled", "delete"];
     const SLABELS = ["Активен", "Отключен", "Удалить у всех"];
     const csec = h("div", "ldsec");
