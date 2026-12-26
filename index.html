@@ -1156,7 +1156,8 @@ function renderLoader() {
 }
 
 $("devBtn").onclick = () => {
-  showTab(isAdmin() ? "media" : "players");
+  const firstTab = document.querySelector("#devOverlay [data-tab], #devOverlay .tab"); if (firstTab) firstTab.click();
+
   $("devOverlay").classList.add("open");
 }
 
