@@ -1040,126 +1040,138 @@ function seg(get, set, values, labels) {
   w.append(...btns); return w;
 }
 
+let loaderSeq = 0;
 function renderLoader() {
   if (!isAdmin()) return;
+  const seq = ++loaderSeq;
   const box = $("pLoader"); box.innerHTML = "";
-  box.append(h("p", "psub", "Настройки лоудера. Лоудер читает их через GET /api/loader/status. Сохранение требует пароль разработчика."));
-
-    const draft = { maintenance: false, maintenance_message: "Ой, тех. работы", free_status: "active", paid_status: "active", loader_version: "1.0", loader_url: "" };
-  const paid = {};
-  const status = h("div", "ldstatus");
-  const setStatus = (t, ok) => { status.textContent = t; status.className = "ldstatus" + (ok === true ? " ok" : ok === false ? " bad" : ""); };
-
+  box.append(h("p", "psub", "Настройки лоудера. Сохранение и сброс HWID требуют пароль разработчика."));
   const loading = h("div", "empty", "Загрузка…"); box.append(loading);
 
   Promise.allSettled([api("/api/loader/status"), api("/api/loader/users")]).then(([st, users]) => {
-    if (st.status === "fulfilled") {
-      draft.maintenance = !!st.value.maintenance;
-      draft.maintenance_message = st.value.maintenance_message || "Ой, тех. работы";
-      draft.free_status = st.value.free_status || "active";
-      draft.paid_status = st.value.paid_status || "active";
-      draft.loader_version = st.value.loader_version || "1.0";
-      draft.loader_url = st.value.loader_url || "";
-    } else { setStatus("✗ " + st.reason.message + " — показаны значения по умолчанию.", false); }
-
+    if (seq !== loaderSeq) return;
     loading.remove();
+    const status = h("div", "ldstatus");
+    const setStatus = (t, ok) => { status.textContent = t; status.className = "ldstatus" + (ok === true ? " ok" : ok === false ? " bad" : ""); };
+    const s = st.status === "fulfilled" ? st.value : {};
+    const draft = {
+      maintenance: !!s.maintenance,
+      maintenance_message: s.maintenance_message || "Ой, тех. работы",
+      free_status: s.free_status || "active",
+      paid_status: s.paid_status || "active",
+      loader_version: s.loader_version || "1.0",
+      loader_url: s.loader_url || ""
+    };
+    const paid = {};
+    const pw = h("input"); pw.type = "password"; pw.placeholder = "Пароль разработчика"; pw.autocomplete = "current-password";
 
-    /* Режим тех. работ */
+    const getToken = async () => {
+      if (!pw.value && devTokenCache) return devTokenCache;
+      if (!pw.value) throw new Error("Введите пароль разработчика в поле внизу.");
+      const r = await api("/api/dev/login", { method: "POST", body: { login: store.cur(), password: pw.value } });
+      if (!r.token) throw new Error("Неверный пароль разработчика.");
+      return devTokenCache = r.token;
+    };
+
+    const field = (label, hint, key, placeholder) => {
+      const row = h("div", "ldrow"); row.style.flexDirection = "column"; row.style.alignItems = "stretch";
+      const lab = h("div"); lab.append(h("span", "lbl", label), h("span", "hint", hint));
+      const inp = h("input"); inp.type = "text"; inp.maxLength = 1000; inp.placeholder = placeholder; inp.value = draft[key];
+      inp.oninput = () => draft[key] = inp.value.trim();
+      row.append(lab, inp); return row;
+    };
+
     const sec = h("div", "ldsec");
-    const mrow = h("div", "ldrow");
-    const mlab = h("div"); mlab.append(h("span", "lbl", "Режим тех. работ"), h("span", "hint", "Блокировать основной экран лоудера и показать сообщение"));
+    const mrow = h("div", "ldrow"), mlab = h("div");
+    mlab.append(h("span", "lbl", "Режим тех. работ"), h("span", "hint", "Блокировать основной экран лоудера и показать сообщение"));
     const sw = h("label", "switch"), cb = h("input"); cb.type = "checkbox"; cb.checked = draft.maintenance;
     cb.onchange = () => draft.maintenance = cb.checked; sw.append(cb, h("i"));
-    const mctl = h("div", "ctl"); mctl.append(sw); mrow.append(mlab, mctl); sec.append(mrow);
+    mrow.append(mlab, sw);
+    sec.append(mrow, field("Текст сообщения тех. работ", "По умолчанию: «Ой, тех. работы»", "maintenance_message", "Ой, тех. работы"));
 
-    /* Текст сообщения */
-    const trow = h("div", "ldrow"); trow.style.flexDirection = "column"; trow.style.alignItems = "stretch";
-    const tlab = h("div"); tlab.append(h("span", "lbl", "Текст сообщения тех. работ"), h("span", "hint", "По умолчанию: «Ой, тех. работы»"));
-    const inp = h("input"); inp.type = "text"; inp.maxLength = 1000; inp.placeholder = "Ой, тех. работы"; inp.value = draft.maintenance_message;
-    inp.oninput = () => draft.maintenance_message = inp.value; trow.append(tlab, inp); sec.append(trow);
-    box.append(sec);
+    const upd = h("div", "ldsec");
+    upd.append(
+      field("Версия лоадера", "Если отличается от версии в .exe, у игроков появится кнопка «Обновить»", "loader_version", "1.0"),
+      field("Ссылка на новый .exe лоадера", "Прямая ссылка на скачивание", "loader_url", "https://github.com/...")
+    );
 
-    /* Обновление лоадера */
- const updSec = h("div", "ldsec");
- const vrow = h("div", "ldrow"); vrow.style.flexDirection = "column"; vrow.style.alignItems = "stretch";
- const vlab = h("div"); vlab.append(h("span", "lbl", "Версия лоадера"), h("span", "hint", "Если отличается от версии в .exe, у игроков появится кнопка «Обновить»"));
- const vinp = h("input"); vinp.type = "text"; vinp.placeholder = "1.0"; vinp.value = draft.loader_version;
- vinp.oninput = () => draft.loader_version = vinp.value; vrow.append(vlab, vinp); updSec.append(vrow);
+    const STATUSES = ["active", "disabled", "delete"], SLABELS = ["Активен", "Отключен", "Удалить у всех"];
+    const csec = h("div", "ldsec"); csec.append(h("div", "sec", "Клиенты"));
+    [["Free-клиент", "free_status"], ["Paid-клиент", "paid_status"]].forEach(([label, key]) => {
+      const row = h("div", "ldrow");
+      row.append(h("span", "lbl", label), seg(() => draft[key], v => draft[key] = v, STATUSES, SLABELS));
+      csec.append(row);
+    });
 
- const urow = h("div", "ldrow"); urow.style.flexDirection = "column"; urow.style.alignItems = "stretch";
- const ulab = h("div"); ulab.append(h("span", "lbl", "Ссылка на новый .exe лоадера"), h("span", "hint", "Прямая ссылка на скачивание (например, из GitHub Releases)"));
- const uinp = h("input"); uinp.type = "text"; uinp.placeholder = "https://github.com..."; uinp.value = draft.loader_url;
- uinp.oninput = () => draft.loader_url = uinp.value; urow.append(ulab, uinp); updSec.append(urow);
- box.append(updSec);
-    const STATUSES = ["active", "disabled", "delete"];
-    const SLABELS = ["Активен", "Отключен", "Удалить у всех"];
-    const csec = h("div", "ldsec");
-    csec.append(h("div", "sec", "Клиенты"));
-    const freeRow = h("div", "ldrow"), fLab = h("div");
-    fLab.append(h("span", "lbl", "Free-клиент"), h("span", "hint", "Кнопка запуска Free работает только при «Активен». «Удалить у всех» стирает папку клиента на ПК пользователей."));
-    freeRow.append(fLab, seg(() => draft.free_status, v => draft.free_status = v, STATUSES, SLABELS));
-    const paidRow = h("div", "ldrow"), pLab = h("div");
-    pLab.append(h("span", "lbl", "Paid-клиент"), h("span", "hint", "Кнопка запуска Paid работает только при «Активен» + активная подписка. «Удалить у всех» стирает папку клиента на ПК пользователей."));
-    paidRow.append(pLab, seg(() => draft.paid_status, v => draft.paid_status = v, STATUSES, SLABELS));
-    csec.append(freeRow, paidRow); box.append(csec);
-
-    /* Подписки пользователей */
     const usec = h("div", "ldsec"); usec.append(h("div", "sec", "Подписка пользователей (Paid)"));
-    const ulist = h("div", "ulist"); usec.append(ulist); box.append(usec);
-    const list = users.status === "fulfilled" ? users.value : [];
-    if (!list.length) ulist.append(h("div", "empty", "Пользователей пока нет"));
+    const ulist = h("div", "ulist"); usec.append(ulist);
+    const list = users.status === "fulfilled" && Array.isArray(users.value) ? users.value : [];
+    if (!list.length) ulist.append(h("div", "empty", users.status === "fulfilled" ? "Пользователей пока нет" : "Не удалось загрузить список"));
     list.forEach(u => {
       paid[u.login] = !!u.paid;
-          const row = h("div", "urow"), info = h("div", "i");
-      const subTxt = u.paid ? (u.paid_until ? "Подписка активна до " + fmtDate(u.paid_until) : "Подписка: Навсегда") : "Без подписки";
-      info.append(h("b", null, u.login), h("span", null, subTxt + (u.hwid ? " · HWID: " + u.hwid : " · HWID не привязан")));
-      row.append(info);
+      const row = h("div", "urow"), info = h("div", "i");
+      const subTxt = u.paid ? (u.paid_until ? "Подписка до " + fmtDate(u.paid_until) : "Подписка: навсегда") : "Без подписки";
+      const meta = h("span", null, subTxt + (u.hwid ? " · HWID: " + u.hwid : " · HWID не привязан"));
+      info.append(h("b", null, u.login), meta); row.append(info);
       if (u.hwid) {
-        row.append(btnEl("Сброс HWID", "btn sm", async () => {
-          if (!pw.value && !devTokenCache) return setStatus("Введите пароль разработчика в поле ниже и нажмите «Сброс HWID» снова.", false);
-          let tok = devTokenCache;
-          if (!tok) {
-            const r = await api("/api/dev/login", { method: "POST", body: { login: store.cur(), password: pw.value } });
-            tok = r.token;
+        const reset = btnEl("Сброс HWID", "btn sm", async () => {
+          reset.disabled = true;
+          try {
+            await api("/api/loader/reset-hwid", { method: "POST", token: await getToken(), body: { login: u.login } });
+            meta.textContent = subTxt + " · HWID не привязан"; reset.remove();
+            setStatus("✓ HWID игрока " + u.login + " сброшен", true);
+          } catch (e) {
+            if (tokenExpired(e)) devTokenCache = null;
+            reset.disabled = false; setStatus("✗ " + e.message, false);
           }
-          await api("/api/loader/reset-hwid", { method: "POST", token: tok, body: { login: u.login } });
-          setStatus("✓ HWID игрока " + u.login + " сброшен!", true);
-          renderLoader();
-        }));
+        });
+        row.append(reset);
       }
       const s2 = h("label", "switch"), c2 = h("input"); c2.type = "checkbox"; c2.checked = !!u.paid;
       c2.onchange = () => paid[u.login] = c2.checked; s2.append(c2, h("i"));
       row.append(s2); ulist.append(row);
     });
 
-    /* Подтверждение паролем + сохранение */
     const save = h("div", "ldsave");
-    const pw = h("input"); pw.type = "password"; pw.placeholder = "Пароль разработчика"; pw.autocomplete = "current-password";
     const saveBtn = btnEl("Сохранить", "btn primary sm", async () => {
-      if (!pw.value) return setStatus("Введите пароль разработчика.", false);
       saveBtn.disabled = true; setStatus("Сохранение…");
       try {
-        const { token } = await api("/api/dev/login", { method: "POST", body: { login: store.cur(), password: pw.value } });
-        if (!token) throw new Error("Неверный пароль разработчика.");
-        await api("/api/loader/config", { method: "POST", token, body: {
-          maintenance: draft.maintenance, maintenance_message: draft.maintenance_message,
-          free_status: draft.free_status, paid_status: draft.paid_status,
-          loader_version: draft.loader_version, loader_url: draft.loader_url, paid
-        } });
-        pw.value = ""; setStatus("✓ Сохранено", true);
-        syncUsers();
-      } catch (e) { setStatus("✗ " + e.message, false); }
-      finally { saveBtn.disabled = false; }
+        await api("/api/loader/config", { method: "POST", token: await getToken(), body: { ...draft, paid } });
+        pw.value = ""; setStatus("✓ Сохранено", true); syncUsers();
+      } catch (e) {
+        if (tokenExpired(e)) devTokenCache = null;
+        setStatus("✗ " + e.message, false);
+      } finally { saveBtn.disabled = false; }
     });
-       save.append(pw, saveBtn); box.append(save, status);
+    save.append(pw, saveBtn);
+    box.append(sec, upd, csec, usec, save, status);
+
+    if (st.status === "rejected") {
+      saveBtn.disabled = true;
+      setStatus("✗ " + st.reason.message + " — сохранение отключено.", false);
+    }
   });
 }
 
-$("devBtn").onclick = () => {
-  const firstTab = document.querySelector("#devOverlay [data-tab], #devOverlay .tab"); if (firstTab) firstTab.click();
-
-  $("devOverlay").classList.add("open");
+const PANES = {
+  media:   ["pMedia",   () => renderMedia()],
+  players: ["pPlayers", () => renderPlayers()],
+  keys:    ["pKeys",    () => renderKeys()],
+  loader:  ["pLoader",  () => renderLoader()],
+  reviews: ["pReviews", () => renderRevAdmin()]
+};
+function openTab(t) {
+  if (!isAdmin() || !PANES[t]) return;
+  document.querySelectorAll("#adminTabs button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
+  for (const k in PANES) $(PANES[k][0]).hidden = k !== t;
+  PANES[t][1]();
 }
+document.querySelectorAll("#adminTabs button").forEach(b => b.onclick = () => openTab(b.dataset.t));
+$("devBtn").onclick = () => {
+  if (!isAdmin()) return;
+  $("devOverlay").classList.add("open");
+  openTab("media");
+};
 
 $("devOverlay").addEventListener("mousedown", e => { if (e.target === $("devOverlay")) $("devOverlay").classList.remove("open"); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("devOverlay").classList.remove("open"); });
