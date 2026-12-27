@@ -1770,6 +1770,23 @@ function renderPlayers() {
         const a = store.users(); a[k].blocked = !u.blocked; store.save(a); syncUsers(); renderPlayers();
       }));
       row.prepend(info);
+      if (isAdmin()) row.append(btnEl("Сменить пароль", "btn sm", () => {
+        const old = row.querySelector(".pwbox");
+        if (old) return old.remove();
+        const box = h("div", "pwbox"), inp = h("input"), msg = h("small");
+        box.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%;grid-column:1/-1;flex-basis:100%";
+        inp.type = "text"; inp.placeholder = "Новый пароль (минимум 8 символов)"; inp.autocomplete = "off"; inp.style.cssText = "flex:1;min-width:180px";
+        const save = async () => {
+          if (!isAdmin()) return;
+          if (inp.value.length < 8) { msg.textContent = "Минимум 8 символов."; return; }
+          const pass = await hash(inp.value), a = store.users();
+          if (!a[k]) { msg.textContent = "Игрок не найден."; return; }
+          a[k].hash = pass; store.save(a); syncUsers(); inp.value = ""; msg.textContent = "✓ Пароль изменён";
+        };
+        inp.addEventListener("keydown", e => { if (e.key === "Enter") save(); });
+        box.append(inp, btnEl("Сохранить", "btn sm primary", save), msg);
+        row.append(box); row.style.flexWrap = "wrap"; inp.focus();
+      }));
       row.append(sureBtn("Удалить", () => { const a = store.users(); delete a[k]; store.save(a); renderPlayers(); }));
       list.append(row);
     });
@@ -2929,8 +2946,6 @@ html body footer .brand .mark:hover{box-shadow:none!important}
 <style id="auth-btn">
 html body #overlay .modal #submitBtn{background:linear-gradient(135deg,#9b6cf0,#7446d6)!important;color:#fff!important;border:1px solid rgba(255,255,255,.14)!important;border-radius:12px!important;box-shadow:0 10px 24px -10px rgba(140,90,240,.8),inset 0 1px 0 rgba(255,255,255,.22)!important;font-weight:700}
 html body #overlay .modal #submitBtn:hover{background:linear-gradient(135deg,#a97cf7,#8254e3)!important;color:#fff!important}
-html body #overlay .alinks button:last-child{background:rgba(155,108,240,.14)!important;color:#d9c4ff!important;border:1px solid rgba(155,108,240,.35)!important;border-radius:10px!important;padding:8px 18px!important}
-html body #overlay .alinks button:last-child:hover{background:rgba(155,108,240,.28)!important;color:#fff!important}
 </style>
 </body>
 </html>
@@ -3223,7 +3238,7 @@ html body #overlay #submitBtn{width:100%!important;height:48px;margin:6px 0 0!im
   links.innerHTML='<button type="button">Забыл пароль?</button><button type="button"></button>';
   $("submitBtn").after(links);
   const [forgot,swap]=links.children;
-  forgot.onclick=()=>$("err").textContent="Напиши в поддержку в Telegram: @impnp";
+  forgot.onclick=()=>window.open("https://t.me/impnp","_blank","noopener");
   swap.onclick=()=>setMode(mode==="reg"?"login":"reg");
   const base=setMode;
   setMode=function(m){
