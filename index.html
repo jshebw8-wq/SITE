@@ -1692,6 +1692,7 @@ $("submitBtn").onclick = async () => {
     if (lockedByOther(k)) return err("Этот аккаунт уже открыт в другом окне. Сначала выйдите из него там, затем войдите здесь.");
   }
   store.setCur(k); claim(k); renderAuth(); closeModal();
+  authToast(mode === "reg" ? "Успешная регистрация" : "Успешный вход");
 };
 ["fUser","fMail","fPass","fPass2"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") $("submitBtn").click(); }));
 
@@ -2947,6 +2948,23 @@ html body footer .brand .mark:hover{box-shadow:none!important}
 html body #overlay .modal #submitBtn{background:linear-gradient(135deg,#9b6cf0,#7446d6)!important;color:#fff!important;border:1px solid rgba(255,255,255,.14)!important;border-radius:12px!important;box-shadow:0 10px 24px -10px rgba(140,90,240,.8),inset 0 1px 0 rgba(255,255,255,.22)!important;font-weight:700}
 html body #overlay .modal #submitBtn:hover{background:linear-gradient(135deg,#a97cf7,#8254e3)!important;color:#fff!important}
 </style>
+<style id="roles-toast">
+html body [hidden]{display:none!important}
+html body .badge.PLAYER{background:linear-gradient(120deg,#6aa8ff,#4b6fe0)!important;color:#fff!important;border:0!important;box-shadow:0 0 14px -4px #5b8cff!important}
+#authToast{position:fixed;left:50%;top:20px;transform:translate(-50%,-160%);z-index:9999;display:flex;align-items:center;gap:10px;padding:11px 18px 11px 12px;border-radius:14px;background:#17131f;border:1px solid rgba(62,224,138,.4);color:#fff;font-weight:700;font-size:14px;white-space:nowrap;box-shadow:0 16px 36px rgba(0,0,0,.5);visibility:hidden;transition:transform .35s,visibility .35s}
+#authToast.on{transform:translate(-50%,0);visibility:visible}
+#authToast svg{width:24px;height:24px}
+</style>
+<script id="auth-toast">
+function authToast(text){
+  let t=document.getElementById("authToast");
+  if(!t){t=document.createElement("div");t.id="authToast";t.setAttribute("role","status");document.body.append(t)}
+  const en={"Успешный вход":"Signed in","Успешная регистрация":"Account created"};
+  t.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#2ecc71"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="notr"></span>';
+  t.lastChild.textContent=document.documentElement.lang==="en"?en[text]:text;
+  t.offsetWidth;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),3000);
+}
+</script>
 </body>
 </html>
 <style id="prof-storm">
