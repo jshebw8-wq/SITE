@@ -2187,10 +2187,35 @@ $("logoutBtn").addEventListener("click", closeProfile);
 $("profOverlay").addEventListener("mousedown", e => { if (e.target === $("profOverlay")) closeProfile(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeProfile(); });
 $("pMediaBtn").onclick = () => { closeProfile(); openMedia(); };
+/* аватарка: квадрат 128x128 (обрезка по центру), JPEG 0.8 */
+function shrinkAva(file) {
+  return new Promise(res => {
+    const img = new Image(), u = URL.createObjectURL(file);
+    img.onload = () => {
+      const c = document.createElement("canvas"), g = c.getContext("2d"), side = Math.min(img.width, img.height);
+      c.width = c.height = 128;
+      g.fillStyle = "#06080b"; g.fillRect(0, 0, 128, 128);   // в JPEG нет прозрачности
+      g.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 128, 128);
+      URL.revokeObjectURL(u); res(c.toDataURL("image/jpeg", .8));
+    };
+    img.onerror = () => { URL.revokeObjectURL(u); res(null); };
+    img.src = u;
+  });
+}
 $("avaFile").onchange = async e => {
-  const f = e.target.files[0]; if (!f) return;
-  const d = await shrink(f); if (d) try { localStorage.setItem(avaKey(), d); } catch {}
+  const f = e.target.files[0]; e.target.value = "";   // чтобы тот же файл можно было выбрать снова
+  const login = curName(), storageKey = avaKey();
+  if (!f || !login) return;
+  const avatar = await shrinkAva(f);
+  if (!avatar) return alert("Не удалось открыть изображение.");
+  try { localStorage.setItem(storageKey, avatar); } catch {}
   renderAva();
+  try {
+    await api("/api/user/avatar", { method: "POST", body: { login, avatar } });
+    await renderChat();
+  } catch (err) {
+    alert("Аватарка не отправлена на сервер: " + err.message);
+  }
 };
 $("actBtn").onclick = () => {
   const v = $("actKey").value.trim().toUpperCase(), m = $("actMsg"), keys = keysDb.get(), users = store.users(), u = users[store.cur()];
@@ -2201,31 +2226,73 @@ $("actBtn").onclick = () => {
   m.textContent = "✓ Ключ активирован"; m.className = "chk ok"; setSub(true, u.until);
 };
 
-/* чат (пока хранится в этом браузере) */
-const chatDb = listDb("cx_chat");
-function renderChat() {
-  const box = $("msgs"); box.innerHTML = "";
-  chatDb.get().forEach(x => {
-    const d = h("div", "msg"), n = h("b");
-    nick(n, key(x.login), x.login);
-    const av = h("span", "chava notr", String(x.login || "?").charAt(0).toUpperCase());
-    const pic = localStorage.getItem("cx_ava_" + key(x.login));
-    if (pic && pic.startsWith("data:image/")) { av.textContent = ""; av.style.backgroundImage = `url("${pic}")`; }
-    d.append(av);
-    d.append(n, h("small", null, new Date(x.t).toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" })), h("p", null, x.text)); box.append(d);
-  });
-  box.scrollTop = box.scrollHeight;
+/* чат: сообщения, аватарки и роли приходят с сервера */
+const CHAT_ROLES = { "OWNER": "OWNER", "ADMIN": "ADMIN", "MEDIA": "MEDIA", "ИГРОК": "PLAYER" };
+let chatSeq = 0, chatShown = null, chatTimer = 0;
+
+function chatAvatar(login, src) {
+  const letter = () => h("span", "chava notr", (String(login || "?")[0] || "?").toUpperCase());
+  if (!/^(data:image\/|https?:\/\/|\/)/i.test(src || "")) return letter();
+  const img = h("img", "chava");
+  img.alt = ""; img.width = img.height = 28;
+  img.onerror = () => img.replaceWith(letter());   // битая ссылка: показываем букву
+  img.src = src;
+  return img;
+}
+function chatMessage(x) {
+  const role = Object.hasOwn(CHAT_ROLES, x.role) ? x.role : "ИГРОК";
+  const d = h("div", "msg"), n = h("b", "notr", x.login);
+  n.append(h("span", "badge " + CHAT_ROLES[role], role));
+  const time = x.t ? new Date(x.t).toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" }) : "";
+  d.append(chatAvatar(x.login, x.avatar), n, h("small", null, time), h("p", "notr", x.text));
+  return d;
+}
+async function renderChat(toBottom = false) {
+  const seq = ++chatSeq, box = $("msgs");
+  let list;
+  try {
+    const r = await api("/api/chat/get");
+    list = Array.isArray(r) ? r : r.messages;
+    if (!Array.isArray(list)) throw new Error("неверный ответ сервера");
+  } catch (err) {
+    if (seq === chatSeq && chatShown === null) box.replaceChildren(h("p", "psub", "Не удалось загрузить чат: " + err.message));
+    return;
+  }
+  if (seq !== chatSeq) return;   // пришёл устаревший ответ
+  const stamp = JSON.stringify(list);
+  if (stamp !== chatShown) {
+    const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+    chatShown = stamp;
+    box.replaceChildren(...list.map(chatMessage));
+    if (atBottom) toBottom = true;
+  }
+  if (toBottom) box.scrollTop = box.scrollHeight;
+}
+/* пока чат открыт, обновляем его, чтобы видеть чужие сообщения и новые аватарки */
+function pollChat() {
+  clearTimeout(chatTimer);
+  chatTimer = setTimeout(async () => {
+    if (!$("chatOverlay").classList.contains("open")) return;
+    if (!document.hidden) await renderChat();
+    pollChat();
+  }, 4000);
 }
 const closeChat = () => $("chatOverlay").classList.remove("open");
 $("chatBtn").onclick = () => {
   if (!store.cur()) return openModal("login", "Чтобы писать в чат, войдите в аккаунт.");
-  $("chatClear").hidden = !isAdmin(); renderChat(); $("chatOverlay").classList.add("open"); $("msgs").scrollTop = 1e9; $("chatText").focus();
+  $("chatClear").hidden = !isAdmin(); $("chatOverlay").classList.add("open"); renderChat(true); pollChat(); $("chatText").focus();
 };
-function sendChat() {
-  const text = $("chatText").value.trim(), k = store.cur();
-  if (!text || !k || store.users()[k]?.blocked) return;
-  chatDb.set([...chatDb.get(), { login: curName(), text, t: Date.now() }].slice(-100));
-  $("chatText").value = ""; renderChat();
+let chatSending = false;
+async function sendChat() {
+  const input = $("chatText"), text = input.value.trim(), k = store.cur();
+  if (chatSending || !text || !k || store.users()[k]?.blocked) return;
+  chatSending = true;
+  try {
+    await api("/api/chat/send", { method: "POST", body: { login: curName(), text } });
+    input.value = ""; await renderChat(true);
+  } catch (err) {
+    alert("Сообщение не отправлено: " + err.message);
+  } finally { chatSending = false; }
 }
 $("chatSend").onclick = sendChat;
 $("chatText").onkeydown = e => { if (e.key === "Enter") sendChat(); };
@@ -2238,7 +2305,7 @@ $("chatClear").onclick = async () => {
     const r = await fetch(API_BASE + "/api/chat/clear", { method: "POST", headers, body: "{}" });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.ok) throw new Error(j.error || "HTTP " + r.status);
-    chatDb.set([]); renderChat();
+    await renderChat();
   } catch (e) {
     alert("Не удалось очистить чат: " + e.message);
   } finally { btn.disabled = false; }
@@ -2247,7 +2314,6 @@ $("chatClose").onclick = closeChat;
 $("logoutBtn").addEventListener("click", closeChat);
 $("chatOverlay").addEventListener("mousedown", e => { if (e.target === $("chatOverlay")) closeChat(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeChat(); });
-addEventListener("storage", e => { if (e.key === "cx_chat") renderChat(); });
 
 renderReviews();
 $("devClose").addEventListener("click", () => { $("devOverlay").classList.remove("open"); renderAuth(); renderReviews(); });
@@ -2985,6 +3051,14 @@ function authToast(text){
 <style id="no-username">html body #profOverlay #pCopy,html body #profOverlay div:has(>#pUser),html body #profOverlay div:has(>div>#pUser):not(:has(#pMail,#pEmail)){display:none!important}</style>
 <style id="no-about">html body #profOverlay .line:has(#pEdit),html body #profOverlay #pAbout,html body #profOverlay #pAboutIn{display:none!important}</style>
 <style id="chat-ava">html body #msgs .msg{position:relative;padding-left:58px!important;min-height:56px;flex:none}html body #msgs .chava{position:absolute;left:11px;top:10px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(135deg,#c9a0f5,#7446d6) center/cover}</style>
+<style id="chat-roles">
+html body #msgs .msg{padding-left:50px!important}
+html body #msgs .chava{width:28px;height:28px;font-size:13px;object-fit:cover;border-radius:50%}
+html body #msgs .badge.OWNER{background:linear-gradient(100deg,#ffc83d,#ff4b3e,#ffc83d)!important;background-size:200% 100%!important;color:#fff!important;text-shadow:0 1px 2px #0008;border:0!important;box-shadow:0 0 14px -3px #ff9a2e!important}
+html body #msgs .badge.ADMIN{background:#e5383b!important;color:#fff!important;border:0!important;box-shadow:0 0 12px -3px #e5383b!important}
+html body #msgs .badge.MEDIA{background:#8b4dff!important;color:#fff!important;border:0!important;box-shadow:0 0 12px -3px #8b4dff!important}
+html body #msgs .badge.PLAYER{background:#46536b!important;color:#e6ebf5!important;border:1px solid #6b7a99!important;box-shadow:none!important}
+</style>
 </body>
 </html>
 <style id="prof-storm">
