@@ -239,8 +239,9 @@ export default async function handler(req, res) {
       return res.json({ user: { login: u.username, paid: !!paid } });
     }
 
-    if (route === '/friends/list') {
-      const login = decodeURIComponent(req.url.split('login=')[1] || '').trim();
+      if (route === '/friends/list') {
+      const uObj = new URL(req.url, 'http://localhost');
+      const login = (uObj.searchParams.get('login') || '').trim();
       if (!login) return res.json({ friends: [], incoming: [], outgoing: [] });
       const r = await fetch(`${url}/rest/v1/friends?or=(sender.ilike.${encodeURIComponent(login)},receiver.ilike.${encodeURIComponent(login)})&order=created_at.desc`, { headers });
       const rows = await r.json();
@@ -264,7 +265,8 @@ export default async function handler(req, res) {
       const chk = await fetch(`${url}/rest/v1/friends?or=(and(sender.ilike.${encodeURIComponent(sender)},receiver.ilike.${encodeURIComponent(receiver)}),and(sender.ilike.${encodeURIComponent(receiver)},receiver.ilike.${encodeURIComponent(sender)}))`, { headers });
       const ex = await chk.json();
       if (Array.isArray(ex) && ex.length) return res.status(400).json({ error: 'Заявка уже существует или вы уже друзья' });
-      await fetch(`${url}/rest/v1/friends`, { method: 'POST', headers, body: JSON.stringify({ sender, receiver, status: 'pending' }) });
+      const ins = await fetch(`${url}/rest/v1/friends`, { method: 'POST', headers: { ...headers, Prefer: 'return=representation' }, body: JSON.stringify({ sender, receiver, status: 'pending' }) });
+      if (!ins.ok) return res.status(500).json({ error: 'Ошибка записи в базу' });
       return res.json({ ok: true });
     }
 
