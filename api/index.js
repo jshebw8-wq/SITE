@@ -268,26 +268,26 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: e.message });
   }
 }
-    if (route === '/chat/get') {
-      const [r, ur] = await Promise.all([
-        fetch(`${url}/rest/v1/chat?order=created_at.desc&limit=60`, { headers }),
-        fetch(`${url}/rest/v1/users?select=username,avatar,role`, { headers })
-      ]);
+      if (route === '/chat/get') {
+      const r = await fetch(`${url}/rest/v1/chat?order=created_at.desc&limit=60`, { headers });
       const rows = await r.json();
-      const usrs = await ur.json();
       if (!Array.isArray(rows)) return res.json({ messages: [] });
 
       const map = {};
-      if (Array.isArray(usrs)) {
-        usrs.forEach(u => {
-          const rRaw = String(u.role || '').toUpperCase();
-          let tag = 'ИГРОК';
-          if (String(u.username || '').toLowerCase() === 'admin' || rRaw === 'OWNER') tag = 'OWNER';
-          else if (rRaw === 'ADMIN') tag = 'ADMIN';
-          else if (rRaw === 'MEDIA') tag = 'MEDIA';
-          map[String(u.username || '').toLowerCase()] = { avatar: u.avatar || '', role: tag };
-        });
-      }
+      try {
+        const ur = await fetch(`${url}/rest/v1/users?select=username,avatar,role`, { headers });
+        const usrs = await ur.json();
+        if (Array.isArray(usrs)) {
+          usrs.forEach(u => {
+            const rRaw = String(u.role || '').toUpperCase();
+            let tag = 'ИГРОК';
+            if (String(u.username || '').toLowerCase() === 'admin' || rRaw === 'OWNER') tag = 'OWNER';
+            else if (rRaw === 'ADMIN') tag = 'ADMIN';
+            else if (rRaw === 'MEDIA') tag = 'MEDIA';
+            map[String(u.username || '').toLowerCase()] = { avatar: u.avatar || '', role: tag };
+          });
+        }
+      } catch (_) {}
 
       return res.json({
         messages: rows.reverse().map(m => {
