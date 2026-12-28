@@ -211,15 +211,40 @@ export default async function handler(req, res) {
       const secLeft = Math.max(0, Math.floor((new Date(user.expires_at) - new Date()) / 1000));
       return res.status(200).send(`SUCCESS|${secLeft > 864000000 ? 'LIFETIME' : secLeft}`);
     }
-
     if (route === '/chat/get') {
-      const r = await fetch(`${url}/rest/v1/chat?order=created_at.desc&limit=60`, { headers });
+      const [r, ur] = await Promise.all([
+        fetch(`${url}/rest/v1/chat?order=created_at.desc&limit=60`, { headers }),
+        fetch(`${url}/rest/v1/users?select=username,avatar,role,expires_at`, { headers })
+      ]);
       const rows = await r.json();
+      const usrs = await ur.json();
       if (!Array.isArray(rows)) return res.json({ messages: [] });
-      return res.json({ messages: rows.reverse().map(m => ({ login: m.username, text: m.message, t: new Date(m.created_at).getTime() })) });
+
+      const map = {};
+      if (Array.isArray(usrs)) {
+        usrs.forEach(u => {
+          const paid = u.expires_at && new Date(u.expires_at) > new Date();
+          let tag = u.role && u.role !== 'USER' ? u.role : (paid ? 'PAID' : 'FREE');
+          if (String(u.username || '').toLowerCase() === 'admin') tag = 'OWNER';
+          map[String(u.username || '').toLowerCase()] = { avatar: u.avatar || '', role: tag };
+        });
+      }
+
+      return res.json({
+        messages: rows.reverse().map(m => {
+          const info = map[String(m.username || '').toLowerCase()] || { avatar: '', role: 'FREE' };
+          return {
+            login: m.username,
+            text: m.message,
+            t: new Date(m.created_at).getTime(),
+            avatar: info.avatar,
+            role: info.role
+          };
+        })
+      });
     }
 
-    if (route === '/chat/send' && req.method === 'POST') {
+      if (route === '/chat/send' && req.method === 'POST') {
       await fetch(`${url}/rest/v1/chat`, { method: 'POST', headers, body: JSON.stringify({ username: body.login, message: String(body.text || '').slice(0, 500) }) });
       return res.json({ ok: true });
     }
