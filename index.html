@@ -3059,39 +3059,55 @@ html body #profOverlay #profStorm{display:block;position:absolute;inset:0;width:
     <small id="frMsg" role="status" style="margin-top:8px"></small>
     <div class="ptabs" id="frTabs"></div><div id="frList"></div></div>`;
   m.insertBefore(nav,main); m.insertBefore(pane,main.nextSibling);
-  const load=()=>{try{return JSON.parse(localStorage.getItem("cx_friends"))||[]}catch{return []}};
-  const save=l=>{try{localStorage.setItem("cx_friends",JSON.stringify(l))}catch{}};
-  const nameOf=k=>(store.users()[k]||{}).name||k;
-  let tab=0;
+  const TITLES=["Мои друзья","Входящие","Исходящие"], EMPTY=["Найди друга по юзернейму и отправь заявку.","Входящих заявок пока нет.","Исходящих заявок пока нет."];
+  let tab=0, data=[[],[],[]], owner="", loadNo=0, searchNo=0;
+  const found=el("div"); q("frMsg").after(found);
+  const say=t=>q("frMsg").textContent=t;
+  const loginOf=x=>x.login||(x.user&&x.user.login)||(tab===1?x.sender:x.receiver)||"";
+  const button=(text,cls,fn)=>{const b=el("button",cls,text); b.type="button"; b.onclick=async()=>{b.disabled=true; try{await fn(b)}catch(e){say((e&&e.message)||"Нет связи с сервером.");b.disabled=false}}; return b};
   function draw(){
-    const me=store.cur(), l=load();
-    const groups=[l.filter(f=>f.ok&&(f.a===me||f.b===me)),l.filter(f=>!f.ok&&f.b===me),l.filter(f=>!f.ok&&f.a===me)];
-    q("frTabs").replaceChildren(...["Мои друзья","Входящие","Исходящие"].map((t,i)=>{
-      const b=el("button",i===tab?"on":"",t); b.type="button"; b.append(el("i",null,groups[i].length)); b.onclick=()=>{tab=i;draw()}; return b}));
-    const rows=groups[tab].map(f=>{
+    q("frTabs").replaceChildren(...TITLES.map((t,i)=>{
+      const b=el("button",i===tab?"on":"",t); b.type="button"; b.append(el("i",null,data[i].length)); b.onclick=()=>{tab=i;draw()}; return b}));
+    const rows=data[tab].map(f=>{
       const row=el("div","row"), acts=el("div","row"); row.style.marginTop="12px";
-      row.append(el("b","notr","@"+nameOf(f.a===me?f.b:f.a)),acts);
-      const act=(text,cls,fn)=>{const b=el("button",cls,text); b.type="button"; b.onclick=()=>{
-        const all=load(), i=all.findIndex(x=>x.a===f.a&&x.b===f.b); if(i>=0){fn(all,i);save(all)} draw()}; acts.append(b)};
-      if(tab===1)act("Принять","btn primary",(all,i)=>all[i].ok=true);
-      act(["Удалить","Отклонить","Отменить"][tab],"btn",(all,i)=>all.splice(i,1));
+      row.append(el("b","notr","@"+loginOf(f)),acts);
+      const act=(text,cls,action)=>acts.append(button(text,cls,async()=>{await api("/api/friends/action",{method:"POST",body:{id:f.id,action}}); say(""); await reload()}));
+      if(tab===1)act("Принять","btn primary","accept");
+      act(["Удалить","Отклонить","Отменить"][tab],"btn","delete");
       return row});
-    q("frList").replaceChildren(...(rows.length?rows:[el("div","empty",["Найди друга по юзернейму и отправь заявку.","Входящих заявок пока нет.","Исходящих заявок пока нет."][tab])]));
+    q("frList").replaceChildren(...(rows.length?rows:[el("div","empty",EMPTY[tab])]));
   }
-  q("frForm").onsubmit=e=>{
+  async function reload(){
+    const me=store.cur(), no=++loadNo; if(!me)return;
+    if(owner!==me){owner=me; data=[[],[],[]]; found.replaceChildren(); draw()}
+    try{
+      const r=await api("/api/friends/list?login="+encodeURIComponent(curName()));
+      if(no!==loadNo||store.cur()!==me)return;
+      data=[r.friends||[],r.incoming||[],r.outgoing||[]]; draw();
+    }catch(e){ if(no===loadNo)say((e&&e.message)||"Нет связи с сервером.") }
+  }
+  q("frForm").onsubmit=async e=>{
     e.preventDefault();
-    const me=store.cur(), k=q("frName").value.trim().replace(/^@/,"").toLowerCase(), say=t=>q("frMsg").textContent=t;
-    if(!me||!k)return;
-    if(k===me)return say("Это твой аккаунт.");
-    if(!Object.prototype.hasOwnProperty.call(store.users(),k))return say("Игрок не найден.");
-    const l=load(), f=l.find(x=>(x.a===me&&x.b===k)||(x.a===k&&x.b===me));
-    if(!f){l.push({a:me,b:k,ok:false});tab=2;say("Заявка отправлена.")}
-    else if(!f.ok&&f.b===me){f.ok=true;tab=0;say("Теперь вы друзья.")}
-    else say(f.ok?"Вы уже друзья.":"Заявка уже отправлена.");
-    save(l); q("frName").value=""; draw();
+    const me=store.cur(), name=q("frName").value.trim().replace(/^@+/,""), no=++searchNo;
+    if(!me||!name)return;
+    found.replaceChildren(); say("Поиск…");
+    try{
+      const {user}=await api("/api/friends/search?username="+encodeURIComponent(name));
+      if(no!==searchNo||store.cur()!==me)return;
+      if(!user)return say("Игрок не найден");
+      say("");
+      const row=el("div","row"), info=el("div"); row.style.marginTop="12px";
+      info.append(el("b","notr","@"+user.login), el("small",null,user.paid?"Подписка активна":"Нет подписки")); info.lastChild.style.display="block";
+      row.append(info);
+      if(user.login.toLowerCase()===me.toLowerCase()) row.append(el("small",null,"Это твой аккаунт."));
+      else row.append(button("Добавить в друзья","btn primary",async b=>{
+        await api("/api/friends/request",{method:"POST",body:{sender:curName(),receiver:user.login}});
+        b.textContent="Заявка отправлена"; say(""); await reload()}));
+      found.replaceChildren(row);
+    }catch(err){ if(no===searchNo)say((err&&err.message)||"Нет связи с сервером.") }
   };
-  q("frReload").onclick=draw;
-  const show=i=>{[...nav.children].forEach((b,n)=>b.classList.toggle("on",n===i)); main.hidden=i===1; pane.hidden=i!==1; if(i){q("frMsg").textContent="";draw()} m.scrollTop=0};
+  q("frReload").onclick=()=>{say("");reload()};
+  const show=i=>{[...nav.children].forEach((b,n)=>b.classList.toggle("on",n===i)); main.hidden=i===1; pane.hidden=i!==1; if(i){say("");draw();reload()} m.scrollTop=0};
   [...nav.children].forEach((b,i)=>b.onclick=()=>show(i));
   q("userBox").addEventListener("click",()=>show(0));
 })();
