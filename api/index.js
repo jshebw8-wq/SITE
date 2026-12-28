@@ -258,19 +258,48 @@ export default async function handler(req, res) {
       return res.json({ friends, incoming, outgoing });
     }
 
-    if (route === '/friends/request' && req.method === 'POST') {
-      const sender = String(body.sender || '').trim();
-      const receiver = String(body.receiver || '').replace(/^@/, '').trim();
-      if (!sender || !receiver || sender.toLowerCase() === receiver.toLowerCase()) return res.status(400).json({ error: 'Некорректный ник' });
-      const chk = await fetch(`${url}/rest/v1/friends?or=(and(sender.ilike.${encodeURIComponent(sender)},receiver.ilike.${encodeURIComponent(receiver)}),and(sender.ilike.${encodeURIComponent(receiver)},receiver.ilike.${encodeURIComponent(sender)}))`, { headers });
-      const ex = await chk.json();
-      if (Array.isArray(ex) && ex.length) return res.status(400).json({ error: 'Заявка уже существует или вы уже друзья' });
-      const ins = await fetch(`${url}/rest/v1/friends`, { method: 'POST', headers: { ...headers, Prefer: 'return=representation' }, body: JSON.stringify({ sender, receiver, status: 'pending' }) });
-      if (!ins.ok) return res.status(500).json({ error: 'Ошибка записи в базу' });
-      return res.json({ ok: true });
-    }
+   if (route === '/friends/request' && req.method === 'POST') {
+  const sender = String(body.sender || '').trim();
+  const receiver = String(body.receiver || '').replace(/^@/, '').trim();
+  
+  if (!sender || !receiver || sender.toLowerCase() === receiver.toLowerCase()) {
+    return res.status(400).json({ error: 'Некорректный ник' });
+  }
 
-    if (route === '/friends/action' && req.method === 'POST') {
+  const orFilter = encodeURIComponent(
+    `and(sender.ilike.${sender},receiver.ilike.${receiver}),and(sender.ilike.${receiver},receiver.ilike.${sender})`
+  );
+  const chk = await fetch(`${url}/rest/v1/friends?or=(${orFilter})`, { headers });
+  const ex = await chk.json();
+
+  if (Array.isArray(ex) && ex.length) {
+    return res.status(400).json({ error: 'Заявка уже существует или вы уже друзья' });
+  }
+
+  const ins = await fetch(`${url}/rest/v1/friends`, {
+    method: 'POST',
+    headers: {
+      ...headers,
+      'Content-Type': 'application/json',
+      'Prefer': 'return=representation'
+    },
+    body: JSON.stringify({
+      sender: sender,
+      receiver: receiver,
+      status: 'pending'
+    })
+  });
+
+  if (!ins.ok) {
+    const errText = await ins.text();
+    console.error('Supabase insert error:', errText);
+    return res.status(500).json({ error: `Ошибка базы: ${errText}` });
+  }
+
+  return res.json({ ok: true });
+}
+
+  if (route === '/friends/action' && req.method === 'POST') {
       const id = Number(body.id);
       if (body.action === 'accept') {
         await fetch(`${url}/rest/v1/friends?id=eq.${id}`, { method: 'PATCH', headers, body: JSON.stringify({ status: 'accepted' }) });
