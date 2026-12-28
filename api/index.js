@@ -317,7 +317,10 @@ export default async function handler(req, res) {
         max_uses: type === 'sub' ? Math.max(1, Number(body.max_uses) || 1) : 0
       };
       const ins = await fetch(`${url}/rest/v1/promocodes`, { method: 'POST', headers: { ...headers, Prefer: 'return=representation' }, body: JSON.stringify(payload) });
-      if (!ins.ok) return res.status(400).json({ error: 'Такой промокод уже существует' });
+     if (!ins.ok) {
+  const errTxt = await ins.text();
+  return res.status(400).json({ error: errTxt.includes('duplicate') ? 'Такой промокод уже существует' : 'Ошибка базы: ' + errTxt });
+}
       return res.json({ ok: true });
     }
 
