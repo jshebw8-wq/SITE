@@ -1342,6 +1342,10 @@ html body .tg-hero a.tgx:hover svg,html body .tg-hero a.tgx:focus-visible svg{co
       <p class="sub rv" style="--d:100ms">Нажмите «Оплатить» — откроется личный чат в Telegram, где вы отправите звёзды и получите ключ.</p>
       <div class="plans" id="plans"></div>
       <p class="note rv">Звёзды можно купить прямо в Telegram: Настройки → Мои звёзды.</p>
+      <div class="promo">
+        <div class="promo-row"><input id="promoCode" class="notr" maxlength="32" placeholder="Введите промокод" autocomplete="off" aria-label="Промокод"><button class="btn primary" id="promoApply" type="button">Применить</button></div>
+        <p class="chk" id="promoMsg" role="status"></p>
+      </div>
     </div>
   </section>
 <section id="faq"><div class="wrap"><h2>Частые вопросы</h2><div class="faq">
@@ -1408,12 +1412,14 @@ html body .tg-hero a.tgx:hover svg,html body .tg-hero a.tgx:focus-visible svg{co
       <button type="button" data-t="keys">Ключ система</button>
       <button type="button" data-t="loader">Лоудер</button>
       <button type="button" data-t="reviews">Отзывы</button>
+      <button type="button" data-t="promo">Промокоды</button>
     </div>
     <div class="pane" id="pMedia" hidden></div>
     <div class="pane" id="pPlayers" hidden></div>
     <div class="pane" id="pKeys" hidden></div>
     <div class="pane" id="pLoader" hidden></div>
     <div class="pane" id="pReviews" hidden></div>
+    <div class="pane" id="pPromo" hidden></div>
   </div>
 </div>
 <div class="overlay" id="profOverlay" role="dialog" aria-modal="true"><div class="modal">
@@ -2080,7 +2086,8 @@ const PANES = {
   players: ["pPlayers", () => renderPlayers()],
   keys:    ["pKeys",    () => renderKeys()],
   loader:  ["pLoader",  () => renderLoader()],
-  reviews: ["pReviews", () => renderRevAdmin()]
+  reviews: ["pReviews", () => renderRevAdmin()],
+  promo: ["pPromo", () => renderPromo()]
 };
 function openTab(t) {
   if (!isAdmin() || !PANES[t]) return;
@@ -2212,7 +2219,7 @@ $("avaFile").onchange = async e => {
   renderAva();
   try {
     await api("/api/user/avatar", { method: "POST", body: { login, avatar } });
-    await renderChat();
+    await cxLoadChat();
   } catch (err) {
     alert("Аватарка не отправлена на сервер: " + err.message);
   }
@@ -2228,7 +2235,7 @@ $("actBtn").onclick = () => {
 
 /* чат: сообщения, аватарки и роли приходят с сервера */
 const CHAT_ROLES = { "OWNER": "OWNER", "ADMIN": "ADMIN", "MEDIA": "MEDIA", "ИГРОК": "PLAYER" };
-let chatSeq = 0, chatShown = null, chatTimer = 0;
+let chatSeq = 0, chatShown = null, chatTimer = 0, chatList = null, chatApplied = 0;
 
 function chatAvatar(login, src) {
   const letter = () => h("span", "chava notr", (String(login || "?")[0] || "?").toUpperCase());
@@ -2245,9 +2252,20 @@ function chatMessage(x) {
   n.append(h("span", "badge " + CHAT_ROLES[role], role));
   const time = x.t ? new Date(x.t).toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" }) : "";
   d.append(chatAvatar(x.login, x.avatar), n, h("small", null, time), h("p", "notr", x.text));
+  d.cxOwn = true;   // метка: сообщение нарисовано этой функцией
   return d;
 }
-async function renderChat(toBottom = false) {
+/* единственная отрисовка сообщений: аватарка + плашка роли */
+const drawChat = ((draw) => () => $("msgs").replaceChildren(...chatList.map(draw)))(chatMessage);
+/* если другой скрипт перерисует или допишет сообщения по-своему, сразу возвращаем нашу отрисовку */
+new MutationObserver(() => {
+  if (!chatList) return;
+  const nodes = [...$("msgs").children];
+  if (nodes.length === chatList.length && nodes.every(d => d.cxOwn && d.querySelector(".chava") && d.querySelector(".badge"))) return;
+  const box = $("msgs"), top = box.scrollTop;
+  drawChat(); box.scrollTop = top;
+}).observe($("msgs"), { childList: true, subtree: true });
+const cxLoadChat = async (toBottom = false) => {
   const seq = ++chatSeq, box = $("msgs");
   let list;
   try {
@@ -2255,33 +2273,46 @@ async function renderChat(toBottom = false) {
     list = Array.isArray(r) ? r : r.messages;
     if (!Array.isArray(list)) throw new Error("неверный ответ сервера");
   } catch (err) {
-    if (seq === chatSeq && chatShown === null) box.replaceChildren(h("p", "psub", "Не удалось загрузить чат: " + err.message));
+    if (chatShown === null) box.replaceChildren(h("p", "psub", "Не удалось загрузить чат: " + err.message));
     return;
   }
-  if (seq !== chatSeq) return;   // пришёл устаревший ответ
+  if (seq < chatApplied) return;   // более новый ответ уже показан
+  chatApplied = seq;
   const stamp = JSON.stringify(list);
   if (stamp !== chatShown) {
     const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
     chatShown = stamp;
-    box.replaceChildren(...list.map(chatMessage));
+    chatList = list; drawChat();
     if (atBottom) toBottom = true;
   }
   if (toBottom) box.scrollTop = box.scrollHeight;
-}
+};
 /* пока чат открыт, обновляем его, чтобы видеть чужие сообщения и новые аватарки */
 function pollChat() {
   clearTimeout(chatTimer);
   chatTimer = setTimeout(async () => {
     if (!$("chatOverlay").classList.contains("open")) return;
-    if (!document.hidden) await renderChat();
+    if (!document.hidden) await cxLoadChat();
     pollChat();
   }, 4000);
 }
 const closeChat = () => $("chatOverlay").classList.remove("open");
 $("chatBtn").onclick = () => {
   if (!store.cur()) return openModal("login", "Чтобы писать в чат, войдите в аккаунт.");
-  $("chatClear").hidden = !isAdmin(); $("chatOverlay").classList.add("open"); renderChat(true); pollChat(); $("chatText").focus();
+  $("chatClear").hidden = !isAdmin(); $("chatOverlay").classList.add("open"); $("chatText").focus();
 };
+/* открытие окна (любым кодом): сразу кэш из памяти, тут же свежая загрузка, затем таймер */
+let chatOpen = false;
+new MutationObserver(() => {
+  const open = $("chatOverlay").classList.contains("open");
+  if (open === chatOpen) return;
+  chatOpen = open;
+  if (!open) return clearTimeout(chatTimer);
+  if (chatList) { drawChat(); $("msgs").scrollTop = $("msgs").scrollHeight; }
+  else $("msgs").replaceChildren(h("p", "psub", "Загрузка…"));
+  cxLoadChat(true); pollChat();
+}).observe($("chatOverlay"), { attributes: true, attributeFilter: ["class"] });
+cxLoadChat();   // загружаем заранее, вместе со страницей
 let chatSending = false;
 async function sendChat() {
   const input = $("chatText"), text = input.value.trim(), k = store.cur();
@@ -2289,7 +2320,7 @@ async function sendChat() {
   chatSending = true;
   try {
     await api("/api/chat/send", { method: "POST", body: { login: curName(), text } });
-    input.value = ""; await renderChat(true);
+    input.value = ""; await cxLoadChat(true);
   } catch (err) {
     alert("Сообщение не отправлено: " + err.message);
   } finally { chatSending = false; }
@@ -2305,7 +2336,7 @@ $("chatClear").onclick = async () => {
     const r = await fetch(API_BASE + "/api/chat/clear", { method: "POST", headers, body: "{}" });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.ok) throw new Error(j.error || "HTTP " + r.status);
-    await renderChat();
+    await cxLoadChat();
   } catch (e) {
     alert("Не удалось очистить чат: " + e.message);
   } finally { btn.disabled = false; }
@@ -2314,6 +2345,117 @@ $("chatClose").onclick = closeChat;
 $("logoutBtn").addEventListener("click", closeChat);
 $("chatOverlay").addEventListener("mousedown", e => { if (e.target === $("chatOverlay")) closeChat(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeChat(); });
+
+/* ===== промокоды: панель управления ===== */
+const promoTerm = d => d == null ? "навсегда" : "на " + d + " дн.";
+function renderPromo() {
+  if (!isAdmin()) return;
+  const box = $("pPromo"); box.innerHTML = "";
+  const msg = h("p", "chk"), list = h("div", "ulist");
+  const say = (t, ok) => { msg.textContent = t; msg.className = "chk " + (ok ? "ok" : "bad"); };
+  const input = (placeholder, type = "text") => { const i = h("input", "notr"); i.type = type; i.placeholder = placeholder; return i; };
+  const pw = input("Пароль разработчика (если сервер попросит)", "password"); pw.autocomplete = "current-password";
+  const call = async (path, opts = {}) => {
+    if (pw.value) {
+      const r = await api("/api/dev/login", { method: "POST", body: { login: store.cur(), password: pw.value } });
+      if (!r.token) throw new Error("Неверный пароль разработчика.");
+      devTokenCache = r.token; pw.value = "";
+    }
+    try {
+      const j = await api(path, { ...opts, token: devTokenCache });
+      if (j.error) throw new Error(j.error);
+      return j;
+    } catch (e) { if (tokenExpired(e)) devTokenCache = null; throw e; }
+  };
+  const load = async () => {
+    try {
+      const { promos = [] } = await call("/api/promo/list");
+      list.replaceChildren(...promos.map(row));
+      if (!promos.length) list.append(h("div", "empty", "Промокодов пока нет"));
+    } catch (e) { say("✗ " + e.message, false); }
+  };
+  const row = x => {
+    const el = h("div", "urow"), info = h("div", "i");
+    const uses = x.used_count ?? x.uses ?? x.used ?? 0, used = Array.isArray(uses) ? uses.length : uses;
+    const kind = x.type === "discount" ? "Скидка " + x.discount_percent + "% от ютубера " + x.youtuber : "Подписка " + promoTerm(x.sub_days);
+    info.append(h("b", "mono notr", x.code), h("span", null, kind + " · использован: " + used + (x.max_uses ? " / " + x.max_uses : " раз")));
+    el.append(info, sureBtn("Удалить", async () => {
+      try { await call("/api/promo/delete", { method: "POST", body: { id: x.id } }); say("✓ Промокод удалён", true); await load(); }
+      catch (e) { say("✗ " + e.message, false); }
+    }));
+    return el;
+  };
+  const create = async (body, fields, btn) => {
+    btn.disabled = true;
+    try {
+      await call("/api/promo/create", { method: "POST", body });
+      fields.forEach(f => f.value = ""); say("✓ Промокод " + body.code + " создан", true); await load();
+    } catch (e) { say("✗ " + e.message, false); }
+    finally { btn.disabled = false; }
+  };
+  const code = i => i.value.trim().toUpperCase();
+
+  const yName = input("Имя ютубера (например, Олег)"), yCode = input("Промокод (например, OLEG)"), pct = input("Скидка (%)", "number");
+  pct.min = 1; pct.max = 99; pct.className = "notr promo-num";
+  const b1 = btnEl("Создать", "btn primary sm", () => {
+    const n = Number(pct.value);
+    if (!yName.value.trim() || !code(yCode) || !Number.isInteger(n) || n < 1 || n > 99) return say("Заполните имя, код и скидку от 1 до 99", false);
+    create({ type: "discount", youtuber: yName.value.trim(), code: code(yCode), discount_percent: n }, [yName, yCode, pct], b1);
+  });
+  const sCode = input("Промокод (например, START2026)"), max = input("Кол-во активаций (например, 3)", "number"); max.min = 1;
+  let days = 7;
+  const term = seg(() => days, v => days = v, [1, 7, 30, null], ["1 день", "7 дней", "30 дней", "Навсегда"]);
+  const b2 = btnEl("Создать", "btn primary sm", () => {
+    const n = Number(max.value);
+    if (!code(sCode) || !Number.isInteger(n) || n < 1) return say("Заполните код и количество активаций", false);
+    create({ type: "sub", code: code(sCode), sub_days: days, max_uses: n }, [sCode, max], b2);
+  });
+  const line = (...els) => { const d = h("div", "promo-form"); d.append(...els); return d; };
+  box.append(h("div", "sec", "Создать промокод для ютубера (скидка)"), line(yName, yCode, pct, b1),
+    h("div", "sec", "Создать промокод на подписку"), line(sCode, term, max, b2),
+    pw, msg, h("div", "sec", "Все промокоды"), list);
+  load();
+}
+
+/* ===== промокоды: применение на главной ===== */
+function showDiscount(percent, code) {
+  $("plans").querySelectorAll(".plan").forEach((el, i) => {
+    const p = PLANS[i], price = percent ? Math.max(1, Math.round(p.stars * (100 - percent) / 100)) : p.stars;
+    const box = el.querySelector(".price");
+    box.replaceChildren(String(price), h("small", null, "★ звёзд"));
+    if (percent) box.prepend(h("s", "old notr", p.stars));
+    if (percent) box.append(h("span", "off notr", "-" + percent + "%"));
+    el.querySelector(".pay").dataset.url = tgUrl("Привет! Хочу купить Cloudex на " + p.name + " (" + price + " звёзд)" + (percent ? ", промокод " + code : ""));
+  });
+}
+function promoSay(text, ok) { $("promoMsg").textContent = text; $("promoMsg").className = "chk " + (ok ? "ok" : "bad"); }
+$("promoApply").onclick = async () => {
+  const code = $("promoCode").value.trim().toUpperCase(), k = store.cur(), login = curName();
+  if (!code) return promoSay("Введите промокод", false);
+  if (!k) return openModal("login", "Чтобы применить промокод, войдите в аккаунт.");
+  const btn = $("promoApply"); btn.disabled = true; promoSay("", true);
+  try {
+    const r = await api("/api/promo/apply", { method: "POST", body: { code, login } });
+    if (r.error) throw new Error(r.error);
+    if (store.cur() !== k) return;   // пока ждали ответ, сменили аккаунт
+    let done;
+    if (r.type === "discount") {
+      const percent = Number(r.discount_percent), name = String(r.code || code).replace(/[<>&]/g, "");
+      if (!(percent >= 1 && percent <= 99)) throw new Error("Сервер вернул неверную скидку");
+      showDiscount(percent, name);
+      done = "Промокод " + name + " применён! Скидка " + percent + "%";
+    } else if (r.type === "sub") {
+      const days = r.sub_days == null ? null : Number(r.sub_days), users = store.users(), u = users[k] || { name: login, email: "", hash: STAFF[k]?.hash, created: 0 };
+      u.until = days === null || u.until === null ? null : Math.max(u.until || 0, Date.now()) + days * 864e5;
+      users[k] = u; store.save(users);
+      done = days === null ? "Подписка активирована навсегда!" : "Подписка активирована на " + days + " дн.!";
+    } else throw new Error("Неизвестный ответ сервера");
+    $("promoCode").value = ""; promoSay(done, true); authToast(done);
+  } catch (e) { promoSay(e.message, false); }
+  finally { btn.disabled = false; }
+};
+$("promoCode").onkeydown = e => { if (e.key === "Enter") $("promoApply").click(); };
+$("logoutBtn").addEventListener("click", () => { showDiscount(0); $("promoMsg").textContent = ""; });
 
 renderReviews();
 $("devClose").addEventListener("click", () => { $("devOverlay").classList.remove("open"); renderAuth(); renderReviews(); });
@@ -2659,6 +2801,7 @@ stage.addEventListener("pointermove", e => {
 })();
 </script>
 <script src="/cloudex-api.js"></script>
+<script>window.loadChat = window.renderChat = cxLoadChat; // единая загрузка и отрисовка чата</script>
 <script>(()=>{
 const snow=document.getElementById('snow');const c=document.createElement('canvas');c.id='storm';snow.after(c);
 const x=c.getContext('2d');let w,h,drops=[],bolt=null,flash=0,next=60;
@@ -3051,6 +3194,27 @@ function authToast(text){
 <style id="no-username">html body #profOverlay #pCopy,html body #profOverlay div:has(>#pUser),html body #profOverlay div:has(>div>#pUser):not(:has(#pMail,#pEmail)){display:none!important}</style>
 <style id="no-about">html body #profOverlay .line:has(#pEdit),html body #profOverlay #pAbout,html body #profOverlay #pAboutIn{display:none!important}</style>
 <style id="chat-ava">html body #msgs .msg{position:relative;padding-left:58px!important;min-height:56px;flex:none}html body #msgs .chava{position:absolute;left:11px;top:10px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(135deg,#c9a0f5,#7446d6) center/cover}</style>
+<style id="scroll-inside">
+/* полоса прокрутки окна не заходит на скруглённые углы и рамку */
+html body .overlay .modal::-webkit-scrollbar{width:6px!important}
+html body .overlay .modal::-webkit-scrollbar-track{margin:28px 0!important;background:transparent!important}
+html body .overlay .modal::-webkit-scrollbar-thumb{border:0!important}
+</style>
+<style id="promo-css">
+html body .promo{max-width:460px;margin:28px auto 0;text-align:center}
+html body .promo-row{display:flex;gap:10px}
+html body .promo-row input{flex:1;min-width:0;margin:0;padding:12px 16px;font:inherit;color:#fff;background:#0d0b13;border:1px solid rgb(255 255 255 / 18%);border-radius:14px;text-transform:uppercase}
+html body .promo-row input::placeholder{text-transform:none}
+html body .promo-row .btn{width:auto;margin:0;flex:none}
+html body .promo .chk.ok,html body #pPromo .chk.ok{color:#2ecc71}
+html body .promo .chk.bad,html body #pPromo .chk.bad{color:#ff6b6b}
+html body .price s.old{font-size:22px;color:var(--muted);margin-right:10px;font-weight:500}
+html body .price .off{display:inline-block;margin-left:10px;padding:3px 9px;border-radius:99px;background:#2ecc71;color:#05210f;font-size:13px;font-weight:800;letter-spacing:0;vertical-align:middle}
+html body #pPromo .promo-form{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+html body #pPromo .promo-form input{flex:1 1 150px;width:auto;margin:0}
+html body #pPromo .promo-form input.promo-num{flex:0 1 110px}
+html body #pPromo .promo-form .btn{width:auto;margin:0}
+</style>
 <style id="chat-roles">
 html body #msgs .msg{padding-left:50px!important}
 html body #msgs .chava{width:28px;height:28px;font-size:13px;object-fit:cover;border-radius:50%}
