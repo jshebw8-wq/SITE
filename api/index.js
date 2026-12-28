@@ -268,10 +268,37 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: e.message });
   }
 }
-    if (route === '/user/avatar' && req.method === 'POST') {
-      const login = String(body.login || '').trim();
-      const avatar = String(body.avatar || '');
-      if (!login) return res.status(400).json({ error: 'Нет логина' });
-      await fetch(`${url}/rest/v1/users?username=ilike.${encodeURIComponent(login)}`, { method: 'PATCH', headers, body: JSON.stringify({ avatar }) });
-      return res.json({ ok: true });
+    if (route === '/chat/get') {
+      const [r, ur] = await Promise.all([
+        fetch(`${url}/rest/v1/chat?order=created_at.desc&limit=60`, { headers }),
+        fetch(`${url}/rest/v1/users?select=username,avatar,role`, { headers })
+      ]);
+      const rows = await r.json();
+      const usrs = await ur.json();
+      if (!Array.isArray(rows)) return res.json({ messages: [] });
+
+      const map = {};
+      if (Array.isArray(usrs)) {
+        usrs.forEach(u => {
+          const rRaw = String(u.role || '').toUpperCase();
+          let tag = 'ИГРОК';
+          if (String(u.username || '').toLowerCase() === 'admin' || rRaw === 'OWNER') tag = 'OWNER';
+          else if (rRaw === 'ADMIN') tag = 'ADMIN';
+          else if (rRaw === 'MEDIA') tag = 'MEDIA';
+          map[String(u.username || '').toLowerCase()] = { avatar: u.avatar || '', role: tag };
+        });
+      }
+
+      return res.json({
+        messages: rows.reverse().map(m => {
+          const info = map[String(m.username || '').toLowerCase()] || { avatar: '', role: 'ИГРОК' };
+          return {
+            login: m.username,
+            text: m.message,
+            t: new Date(m.created_at).getTime(),
+            avatar: info.avatar,
+            role: info.role
+          };
+        })
+      });
     }
