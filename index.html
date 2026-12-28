@@ -2208,6 +2208,10 @@ function renderChat() {
   chatDb.get().forEach(x => {
     const d = h("div", "msg"), n = h("b");
     nick(n, key(x.login), x.login);
+    const av = h("span", "chava notr", String(x.login || "?").charAt(0).toUpperCase());
+    const pic = localStorage.getItem("cx_ava_" + key(x.login));
+    if (pic && pic.startsWith("data:image/")) { av.textContent = ""; av.style.backgroundImage = `url("${pic}")`; }
+    d.append(av);
     d.append(n, h("small", null, new Date(x.t).toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" })), h("p", null, x.text)); box.append(d);
   });
   box.scrollTop = box.scrollHeight;
@@ -2225,7 +2229,20 @@ function sendChat() {
 }
 $("chatSend").onclick = sendChat;
 $("chatText").onkeydown = e => { if (e.key === "Enter") sendChat(); };
-$("chatClear").onclick = () => { if (isAdmin() && confirm("Удалить все сообщения чата?")) { chatDb.set([]); renderChat(); } };
+$("chatClear").onclick = async () => {
+  if (!isAdmin() || !confirm("Удалить все сообщения чата?")) return;
+  const btn = $("chatClear"), headers = { "Content-Type": "application/json" };
+  if (devTokenCache) headers.Authorization = "Bearer " + devTokenCache;
+  btn.disabled = true;
+  try {
+    const r = await fetch(API_BASE + "/api/chat/clear", { method: "POST", headers, body: "{}" });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.error || "HTTP " + r.status);
+    chatDb.set([]); renderChat();
+  } catch (e) {
+    alert("Не удалось очистить чат: " + e.message);
+  } finally { btn.disabled = false; }
+};
 $("chatClose").onclick = closeChat;
 $("logoutBtn").addEventListener("click", closeChat);
 $("chatOverlay").addEventListener("mousedown", e => { if (e.target === $("chatOverlay")) closeChat(); });
@@ -2966,6 +2983,8 @@ function authToast(text){
 }
 </script>
 <style id="no-username">html body #profOverlay #pCopy,html body #profOverlay div:has(>#pUser),html body #profOverlay div:has(>div>#pUser):not(:has(#pMail,#pEmail)){display:none!important}</style>
+<style id="no-about">html body #profOverlay .line:has(#pEdit),html body #profOverlay #pAbout,html body #profOverlay #pAboutIn{display:none!important}</style>
+<style id="chat-ava">html body #msgs .msg{position:relative;padding-left:58px!important;min-height:56px;flex:none}html body #msgs .chava{position:absolute;left:11px;top:10px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(135deg,#c9a0f5,#7446d6) center/cover}</style>
 </body>
 </html>
 <style id="prof-storm">
