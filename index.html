@@ -2965,6 +2965,7 @@ function authToast(text){
   t.offsetWidth;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),3000);
 }
 </script>
+<style id="no-username">html body #profOverlay #pCopy,html body #profOverlay div:has(>#pUser),html body #profOverlay div:has(>div>#pUser):not(:has(#pMail,#pEmail)){display:none!important}</style>
 </body>
 </html>
 <style id="prof-storm">
@@ -3034,84 +3035,12 @@ html body #profOverlay #profStorm{display:block;position:absolute;inset:0;width:
 })();
 </script>
 <style>#profOverlay .banner{height:170px}</style>
-<style id="prof-friends">
+<style id="prof-base">
 #profOverlay [hidden]{display:none!important}
-#profOverlay .ptabs{display:flex;gap:22px;border-bottom:1px solid rgb(255 255 255 / 8%);margin:0 4px}
-#profOverlay .ptabs button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 0;color:#9b94a8;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
-#profOverlay .ptabs button.on{color:#fff;border-color:#deb2ff}
-#profOverlay .ptabs i{font-style:normal;margin-left:8px;padding:1px 8px;border-radius:6px;background:rgb(255 255 255 / 7%)}
-#profOverlay .ptabs .on i{color:#deb2ff;background:rgb(222 178 255 / 14%)}
 #profOverlay .row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
-#profOverlay #frName{flex:1;min-width:160px;margin:0!important}
 #profOverlay .c .row .btn{width:auto!important;margin:0!important}
 #profOverlay .empty{text-align:center;color:#9b94a8;padding:34px 0 18px}
 </style>
-<script id="prof-friends-js">
-(function(){
-  const m=document.querySelector("#profOverlay .modal"), main=m&&m.querySelector(":scope>div"); if(!main)return;
-  const q=id=>document.getElementById(id);
-  const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
-  const nav=el("div","ptabs"), pane=el("div"); pane.hidden=true;
-  nav.style.marginTop="14px"; nav.style.marginRight="48px";
-  nav.innerHTML='<button type="button" class="on">Профиль</button><button type="button">Друзья</button>';
-  pane.innerHTML=`<div class="row" style="margin:16px 4px 0"><div><h3 style="margin:0">Друзья</h3><small>Введи полный юзернейм игрока.</small></div><button type="button" class="btn" id="frReload"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;vertical-align:-3px;margin-right:7px"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>Обновить</button></div>
-    <div class="c"><form class="row" id="frForm"><input id="frName" placeholder="@username" maxlength="21" autocomplete="off" aria-label="Юзернейм игрока"><button class="btn primary">Найти</button></form>
-    <small id="frMsg" role="status" style="margin-top:8px"></small>
-    <div class="ptabs" id="frTabs"></div><div id="frList"></div></div>`;
-  m.insertBefore(nav,main); m.insertBefore(pane,main.nextSibling);
-  const TITLES=["Мои друзья","Входящие","Исходящие"], EMPTY=["Найди друга по юзернейму и отправь заявку.","Входящих заявок пока нет.","Исходящих заявок пока нет."];
-  let tab=0, data=[[],[],[]], owner="", loadNo=0, searchNo=0;
-  const found=el("div"); q("frMsg").after(found);
-  const say=t=>q("frMsg").textContent=t;
-  const loginOf=x=>x.login||(x.user&&x.user.login)||(tab===1?x.sender:x.receiver)||"";
-  const button=(text,cls,fn)=>{const b=el("button",cls,text); b.type="button"; b.onclick=async()=>{b.disabled=true; try{await fn(b)}catch(e){say((e&&e.message)||"Нет связи с сервером.");b.disabled=false}}; return b};
-  function draw(){
-    q("frTabs").replaceChildren(...TITLES.map((t,i)=>{
-      const b=el("button",i===tab?"on":"",t); b.type="button"; b.append(el("i",null,data[i].length)); b.onclick=()=>{tab=i;draw()}; return b}));
-    const rows=data[tab].map(f=>{
-      const row=el("div","row"), acts=el("div","row"); row.style.marginTop="12px";
-      row.append(el("b","notr","@"+loginOf(f)),acts);
-      const act=(text,cls,action)=>acts.append(button(text,cls,async()=>{await api("/api/friends/action",{method:"POST",body:{id:f.id,action}}); say(""); await reload()}));
-      if(tab===1)act("Принять","btn primary","accept");
-      act(["Удалить","Отклонить","Отменить"][tab],"btn","delete");
-      return row});
-    q("frList").replaceChildren(...(rows.length?rows:[el("div","empty",EMPTY[tab])]));
-  }
-  async function reload(){
-    const me=store.cur(), no=++loadNo; if(!me)return;
-    if(owner!==me){owner=me; data=[[],[],[]]; found.replaceChildren(); draw()}
-    try{
-      const r=await api("/api/friends/list?login="+encodeURIComponent(curName()));
-      if(no!==loadNo||store.cur()!==me)return;
-      data=[r.friends||[],r.incoming||[],r.outgoing||[]]; draw();
-    }catch(e){ if(no===loadNo)say((e&&e.message)||"Нет связи с сервером.") }
-  }
-  q("frForm").onsubmit=async e=>{
-    e.preventDefault();
-    const me=store.cur(), name=q("frName").value.trim().replace(/^@+/,""), no=++searchNo;
-    if(!me||!name)return;
-    found.replaceChildren(); say("Поиск…");
-    try{
-      const {user}=await api("/api/friends/search?username="+encodeURIComponent(name));
-      if(no!==searchNo||store.cur()!==me)return;
-      if(!user)return say("Игрок не найден");
-      say("");
-      const row=el("div","row"), info=el("div"); row.style.marginTop="12px";
-      info.append(el("b","notr","@"+user.login), el("small",null,user.paid?"Подписка активна":"Нет подписки")); info.lastChild.style.display="block";
-      row.append(info);
-      if(user.login.toLowerCase()===me.toLowerCase()) row.append(el("small",null,"Это твой аккаунт."));
-      else row.append(button("Добавить в друзья","btn primary",async b=>{
-        await api("/api/friends/request",{method:"POST",body:{sender:curName(),receiver:user.login}});
-        b.textContent="Заявка отправлена"; say(""); await reload()}));
-      found.replaceChildren(row);
-    }catch(err){ if(no===searchNo)say((err&&err.message)||"Нет связи с сервером.") }
-  };
-  q("frReload").onclick=()=>{say("");reload()};
-  const show=i=>{[...nav.children].forEach((b,n)=>b.classList.toggle("on",n===i)); main.hidden=i===1; pane.hidden=i!==1; if(i){say("");draw();reload()} m.scrollTop=0};
-  [...nav.children].forEach((b,i)=>b.onclick=()=>show(i));
-  q("userBox").addEventListener("click",()=>show(0));
-})();
-</script>
 <style id="head-v2">
 html body header .nav .buy,html body header .nav #regBtn,html body header .nav .lang{display:none!important}
 html body header .nav .lang2{order:1;display:flex;margin-right:14px}
