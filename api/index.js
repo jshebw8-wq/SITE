@@ -298,7 +298,72 @@ export default async function handler(req, res) {
         })
       });
     }
-        return res.json({ ok: true });
+        if (route === '/promo/list') {
+      const r = await fetch(`${url}/rest/v1/promocodes?order=created_at.desc`, { headers });
+      const rows = await r.json();
+      return res.json({ promos: Array.isArray(rows) ? rows : [] });
+    }
+
+    if (route === '/promo/create' && req.method === 'POST') {
+      const code = String(body.code || '').trim().toUpperCase();
+      const type = body.type === 'sub' ? 'sub' : 'discount';
+      if (!code) return res.status(400).json({ error: 'Введи промокод' });
+      const payload = {
+        code,
+        type,
+        youtuber: type === 'discount' ? String(body.youtuber || '').trim() : '',
+        discount_percent: type === 'discount' ? Math.min(99, Math.max(1, Number(body.discount_percent) || 10)) : 0,
+        sub_days: type === 'sub' ? (body.sub_days === null ? 36500 : Math.max(1, Number(body.sub_days) || 1)) : 0,
+        max_uses: type === 'sub' ? Math.max(1, Number(body.max_uses) || 1) : 0
+      };
+      const ins = await fetch(`${url}/rest/v1/promocodes`, { method: 'POST', headers: { ...headers, Prefer: 'return=representation' }, body: JSON.stringify(payload) });
+      if (!ins.ok) return res.status(400).json({ error: 'Такой промокод уже существует' });
+      return res.json({ ok: true });
+    }
+
+    if (route === '/promo/delete' && req.method === 'POST') {
+      await fetch(`${url}/rest/v1/promocodes?id=eq.${Number(body.id)}`, { method: 'DELETE', headers });
+      return res.json({ ok: true });
+    }
+
+    if (route === '/promo/apply' && req.method === 'POST') {
+      const code = String(body.code || '').trim().toUpperCase();
+      const login = String(body.login || '').trim();
+      if (!code) return res.status(400).json({ error: 'Введи промокод' });
+
+      const r = await fetch(`${url}/rest/v1/promocodes?code=eq.${encodeURIComponent(code)}`, { headers });
+      const rows = await r.json();
+      const p = Array.isArray(rows) ? rows[0] : null;
+      if (!p) return res.status(404).json({ error: 'Промокод не найден' });
+
+      if (p.type === 'discount') {
+        await fetch(`${url}/rest/v1/promocodes?id=eq.${p.id}`, { method: 'PATCH', headers, body: JSON.stringify({ used_count: (p.used_count || 0) + 1 }) });
+        return res.json({ ok: true, type: 'discount', discount_percent: p.discount_percent, youtuber: p.youtuber, code: p.code });
+      }
+
+      if (!login) return res.status(401).json({ error: 'Войди в аккаунт для активации подписки' });
+      const usedBy = Array.isArray(p.used_by) ? p.used_by : [];
+      if (usedBy.some(u => u.toLowerCase() === login.toLowerCase())) return res.status(400).json({ error: 'Ты уже активировал этот промокод' });
+      if (p.max_uses > 0 && usedBy.length >= p.max_uses) return res.status(400).json({ error: 'Лимит активаций исчерпан' });
+
+      const ur = await fetch(`${url}/rest/v1/users?username=ilike.${encodeURIComponent(login)}`, { headers });
+      const uRows = await ur.json();
+      const user = Array.isArray(uRows) ? uRows[0] : null;
+      if (!user) return res.status(404).json({ error: 'Пользователь не найден' });
+
+      const now = Date.now();
+      const curExp = user.expires_at ? new Date(user.expires_at).getTime() : 0;
+      const base = curExp > now ? curExp : now;
+      const newExp = new Date(base + p.sub_days * 86400000).toISOString();
+
+      await Promise.all([
+        fetch(`${url}/rest/v1/users?username=ilike.${encodeURIComponent(login)}`, { method: 'PATCH', headers, body: JSON.stringify({ expires_at: newExp }) }),
+        fetch(`${url}/rest/v1/promocodes?id=eq.${p.id}`, { method: 'PATCH', headers, body: JSON.stringify({ used_count: usedBy.length + 1, used_by: [...usedBy, login] }) })
+      ]);
+      return res.json({ ok: true, type: 'sub', sub_days: p.sub_days, expires_at: newExp });
+    }
+
+      return res.json({ ok: true });
   } catch (e) {
     return res.status(500).json({ error: e.message });
   }
