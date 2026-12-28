@@ -365,6 +365,39 @@ export default async function handler(req, res) {
       ]);
       return res.json({ ok: true, type: 'sub', sub_days: p.sub_days, expires_at: newExp });
     }
+    if (route === '/user/stats/update' && req.method === 'POST') {
+      const login = String(body.login || '').trim();
+      const sessionSec = Math.max(0, Math.floor(Number(body.session_seconds) || 0));
+      if (!login) return res.status(400).json({ error: 'Нет логина' });
+
+      const r = await fetch(`${url}/rest/v1/users?username=ilike.${encodeURIComponent(login)}&select=total_play_seconds`, { headers });
+      const rows = await r.json();
+      const u = Array.isArray(rows) ? rows[0] : null;
+      if (!u) return res.status(404).json({ error: 'Игрок не найден' });
+
+      const newTotal = (Number(u.total_play_seconds) || 0) + sessionSec;
+      const patch = { last_login: new Date().toISOString() };
+      if (sessionSec > 0) {
+        patch.total_play_seconds = newTotal;
+        patch.last_session_seconds = sessionSec;
+      }
+      await fetch(`${url}/rest/v1/users?username=ilike.${encodeURIComponent(login)}`, { method: 'PATCH', headers, body: JSON.stringify(patch) });
+      return res.json({ ok: true, total_play_seconds: newTotal, last_session_seconds: sessionSec });
+    }
+
+    if (route === '/user/stats') {
+      const uObj = new URL(req.url, 'http://localhost');
+      const login = (uObj.searchParams.get('login') || '').trim();
+      if (!login) return res.json({ total_play_seconds: 0, last_session_seconds: 0, last_login: null });
+      const r = await fetch(`${url}/rest/v1/users?username=ilike.${encodeURIComponent(login)}&select=total_play_seconds,last_session_seconds,last_login`, { headers });
+      const rows = await r.json();
+      const u = Array.isArray(rows) ? rows[0] : {};
+      return res.json({
+        total_play_seconds: Number(u.total_play_seconds) || 0,
+        last_session_seconds: Number(u.last_session_seconds) || 0,
+        last_login: u.last_login || null
+      });
+    }
 
       return res.json({ ok: true });
   } catch (e) {
