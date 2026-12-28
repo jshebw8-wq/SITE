@@ -268,3 +268,10 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: e.message });
   }
 }
+    if (route === '/user/avatar' && req.method === 'POST') {
+      const login = String(body.login || '').trim();
+      const avatar = String(body.avatar || '');
+      if (!login) return res.status(400).json({ error: 'Нет логина' });
+      await fetch(`${url}/rest/v1/users?username=ilike.${encodeURIComponent(login)}`, { method: 'PATCH', headers, body: JSON.stringify({ avatar }) });
+      return res.json({ ok: true });
+    }
