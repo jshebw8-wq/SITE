@@ -3078,7 +3078,7 @@ html body #profOverlay .keyrow .btn,html body #profOverlay .c>.btn{width:auto!im
   <div class="c"><h4>Отзывы о клиенте <small id="pCount" style="display:inline"></small></h4><div id="pBars"></div>
     <div class="line"><span>Твой отзыв</span><span data-m="stars"></span></div><span data-m="revText"></span><span data-m="revMsg"></span><span data-m="revSend"></span></div>
   <h4 style="margin:18px 4px 0">Активность</h4>
-  <div class="three"><div class="c"><span class="lab">Время в игре</span><b>—</b></div><div class="c"><span class="lab">Сессии</span><b>—</b></div><div class="c"><span class="lab">Последний вход</span><b>—</b></div></div>
+  <div class="three"><div class="c"><span class="lab">Время в игре</span><b id="stTotal">—</b></div><div class="c"><span class="lab">Последняя сессия</span><b id="stSession">—</b></div><div class="c"><span class="lab">Последний вход</span><b class="notr" id="stLogin">—</b></div></div>
   <div class="two"><div class="c"><h4>Лоудер</h4><small>Windows 10+ (x64) · 4 ГБ памяти</small><div class="keyrow"><span data-m="dlBtn"></span></div></div>
     <div class="c"><h4>Поддержка и медиа</h4><small>Помощь в Telegram или заявка в медиа</small><div class="keyrow"><a class="btn" href="https://t.me/impnp" target="_blank" rel="noopener">Поддержка</a><span data-m="pMediaBtn"></span></div></div></div>`;
   box.querySelectorAll("[data-m]").forEach(slot=>{const el=document.getElementById(slot.dataset.m); if(el)slot.replaceWith(el)});
@@ -3093,7 +3093,7 @@ html body #profOverlay .keyrow .btn,html body #profOverlay .c>.btn{width:auto!im
     q("pAbout").hidden=false; q("pAboutIn").hidden=true; q("pEdit").textContent="Изменить";
     const list=revDb.get().filter(r=>r.ok); q("pCount").textContent=list.length;
     q("pBars").innerHTML=[5,4,3,2,1].map(n=>{const c=list.filter(r=>r.stars===n).length;return '<div class="bar">'+n+'<u><i style="width:'+(list.length?c/list.length*100:0)+'%"></i></u>'+c+'</div>'}).join("");
-    m.scrollTop=0;
+    box.scrollTop=0;
   }
   q("userBox").addEventListener("click",fill);
   q("pCopy").onclick=()=>navigator.clipboard&&navigator.clipboard.writeText("@"+curName()).then(()=>{q("pCopy").textContent="Скопировано";setTimeout(()=>q("pCopy").textContent="Копировать",1500)});
@@ -3475,3 +3475,96 @@ html body #overlay #submitBtn{width:100%!important;height:48px;margin:6px 0 0!im
 })();
 </script>
 <style>#overlay .chk,#overlay .err{min-height:0!important;margin:4px 0 0!important}#overlay .chk:empty,#overlay .err:empty{display:none}#overlay #submitBtn{margin-top:14px!important}</style>
+
+<style id="fix-scroll-admin">
+/* профиль: прокручивается внутренний блок, полоса не доходит до рамки и углов */
+html body #profOverlay .modal,html body #devOverlay .modal{display:flex!important;flex-direction:column;overflow:hidden!important;padding:16px 8px!important}
+html body #profOverlay .modal>div,html body #devOverlay .modal>div{min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;padding:0 8px}
+html body #profOverlay .modal>div::-webkit-scrollbar-track,html body #devOverlay .modal>div::-webkit-scrollbar-track{margin:40px 0 6px!important}
+/* админ-панель закрывается мгновенно */
+html body #devOverlay:not(.open){display:none!important}
+</style>
+<style id="promo-v2">
+/* ввод промокода на главной */
+html body .promo{max-width:500px;padding:8px;border-radius:22px;background:linear-gradient(135deg,rgb(222 178 255 / 16%),rgb(109 75 176 / 8%));border:1px dashed rgb(222 178 255 / 45%)}
+html body .promo-row input{border:0;background:#0d0b13;border-radius:15px;letter-spacing:.08em;font-weight:700;outline:0}
+html body .promo-row input::placeholder{letter-spacing:0;font-weight:500}
+html body .promo-row input:focus{box-shadow:inset 0 0 0 2px #deb2ff}
+html body .promo-row #promoApply{background:linear-gradient(135deg,#e6c6ff,#a677d9)!important;color:#21112b!important;border:0!important;border-radius:15px!important;font-weight:800;padding:12px 22px}
+html body .promo .chk:empty{display:none}
+html body .promo .chk{margin:8px 0 2px}
+/* промокоды в админ-панели */
+html body #pPromo .sec{margin:22px 0 10px;font-size:16px;font-weight:700;color:#fff}
+html body #pPromo .promo-form{gap:10px;padding:16px;margin:0;border-radius:18px;background:linear-gradient(160deg,rgb(222 178 255 / 10%),rgb(255 255 255 / 2%));border:1px solid rgb(222 178 255 / 22%)}
+html body #pPromo .promo-form .btn{background:linear-gradient(135deg,#e6c6ff,#a677d9)!important;color:#21112b!important;border:0!important;font-weight:800;padding:11px 24px;margin-left:auto!important}
+html body #pPromo .promo-form:has(input[type=number]:not(.promo-num)) input{flex-basis:260px}
+html body #pPromo .ulist{display:grid;gap:10px}
+html body #pPromo .urow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 18px;border:1px solid rgb(222 178 255 / 22%)!important;border-left:5px solid #deb2ff!important;border-radius:14px}
+html body #pPromo .urow .i{display:grid;gap:6px;min-width:0}
+html body #pPromo .urow b{justify-self:start;padding:4px 12px;border-radius:9px;border:1px dashed #deb2ff;background:rgb(222 178 255 / 12%);color:#f0dcff;font-size:17px;letter-spacing:.12em;overflow-wrap:anywhere}
+html body #pPromo .urow span{color:#a9a5b3;font-size:13px}
+html body #pPromo>input{margin-top:12px}
+</style>
+<script>
+(function(){const m=document.querySelector('#devOverlay .modal'),b=document.createElement('div');b.append(...[...m.children].filter(e=>e.id!=='devClose'));m.append(b)})();
+</script>
+
+<style id="profile-pretty">
+html body #profOverlay .c{background:linear-gradient(165deg,rgb(222 178 255 / 9%),rgb(255 255 255 / 2%) 55%);border-color:rgb(222 178 255 / 18%);border-radius:22px}
+html body #profOverlay .banner{height:150px}
+html body #profOverlay .head{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center;position:relative}
+html body #profOverlay .head>[id=ava]{grid-column:1/-1;justify-self:center;z-index:1;width:112px!important;height:112px!important;margin-top:-58px!important;font-size:44px;font-weight:800;color:#fff!important;background-color:#2a1d3d!important;box-shadow:0 0 0 6px #15111f,0 0 34px #deb2ff88}
+html body #profOverlay .who{grid-column:1/-1;padding:4px 0;font-size:24px;font-weight:700}
+html body #profOverlay .who small{font-weight:500;margin-top:4px}
+html body #profOverlay .fact{text-align:center;padding:12px;border-radius:14px;background:rgb(255 255 255 / 4%);font-weight:600}
+html body #profOverlay .line{justify-content:center;text-align:center}
+html body #profOverlay h4{display:flex;align-items:center;gap:10px}
+html body #profOverlay h4::before{content:"";width:4px;height:18px;border-radius:4px;background:linear-gradient(#e6c6ff,#7446d6)}
+html body #profOverlay .c>h4{margin-bottom:12px}
+html body #profOverlay .three .c{text-align:center}
+html body #profOverlay .three .c b{display:block;margin-top:6px;font-size:24px;color:#e6c6ff}
+html body #profOverlay .two .c{display:flex;flex-direction:column;gap:6px}
+html body #profOverlay .two .keyrow{margin-top:auto;padding-top:8px}
+html body #profOverlay .bar u{height:8px}
+html body #profOverlay .bar u i{background:linear-gradient(90deg,#7446d6,#e6c6ff)}
+</style>
+
+<script id="player-stats-js">
+/* статистика игрока: GET /api/user/stats?login=<ник> */
+(function(){
+  const ids=["stTotal","stSession","stLogin"];
+  let seq=0, shown=null;
+  const show=values=>ids.forEach((id,i)=>{const el=$(id); if(el)el.textContent=values[i]});
+  const dur=sec=>{const m=Math.floor((Number(sec)||0)/60), hours=Math.floor(m/60); return m<=0?"0 мин":hours+" ч "+(m%60)+" мин"};
+  const when=v=>{
+    if(v===null)return "Ещё не входил";
+    const d=new Date(v);
+    return !v||isNaN(d)?"—":d.toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
+  };
+  async function loadStats(){
+    const login=curName(), n=++seq;
+    if(login!==shown){shown=login; show(["—","—","—"])}   // другой игрок: убираем чужие цифры
+    if(!login)return;
+    try{
+      const s=await api("/api/user/stats?login="+encodeURIComponent(login));
+      if(n===seq&&curName()===login)show([dur(s.total_play_seconds),dur(s.last_session_seconds),when(s.last_login)]);
+    }catch(e){console.warn("Статистика не загружена:",e.message)}
+  }
+  $("userBox").addEventListener("click",loadStats);
+  loadStats();
+})();
+</script>
+
+<style id="review-align">
+/* «Твой отзыв»: подпись, звёзды, поле и кнопка по одной оси */
+html body #profOverlay .line:has(#stars){flex-direction:column;align-items:center;gap:8px}
+html body #profOverlay #stars{display:flex;justify-content:center;gap:6px;margin:0!important}
+html body #profOverlay #stars button{margin:0;line-height:1}
+html body #profOverlay #revText{display:block;width:100%;box-sizing:border-box;margin:12px 0 0!important;resize:vertical}
+html body #profOverlay #revSend{display:block;width:100%!important;margin:12px 0 0!important}
+html body #profOverlay #revMsg{display:block;text-align:center}
+html body #profOverlay #revMsg:empty{display:none}
+html body #profOverlay .bar{font-variant-numeric:tabular-nums}
+html body #profOverlay .x{z-index:6!important}
+html body #profOverlay .modal>div>h3{position:sticky;top:0;z-index:4;margin:0 0 -14px!important;padding:0 44px 14px 4px;background:#0e0c14}
+</style>
