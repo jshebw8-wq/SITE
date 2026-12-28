@@ -263,11 +263,7 @@ export default async function handler(req, res) {
       }
       return res.json({ ok: true });
     }
-      return res.json({ ok: true });
-  } catch (e) {
-    return res.status(500).json({ error: e.message });
-  }
-}
+     
       if (route === '/chat/get') {
       const r = await fetch(`${url}/rest/v1/chat?order=created_at.desc&limit=60`, { headers });
       const rows = await r.json();
