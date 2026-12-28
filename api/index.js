@@ -224,12 +224,21 @@ export default async function handler(req, res) {
       return res.json({ ok: true });
     }
 
-    if (route === '/chat/clear' && req.method === 'POST') {
-      await fetch(`${url}/rest/v1/chat?id=not.is.null`, { method: 'DELETE', headers });
+       if (route === '/chat/clear' && req.method === 'POST') {
+      const del = await fetch(`${url}/rest/v1/chat?id=not.is.null`, {
+        method: 'DELETE',
+        headers: {
+          ...headers,
+          'Authorization': `Bearer ${key}`
+        }
+      });
+      if (!del.ok) {
+        const errText = await del.text();
+        return res.status(500).json({ error: `Ошибка базы: ${errText}` });
+      }
       return res.json({ ok: true });
     }
-  
-    return res.json({ ok: true });
+      return res.json({ ok: true });
   } catch (e) {
     return res.status(500).json({ error: e.message });
   }
