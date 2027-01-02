@@ -398,6 +398,68 @@ export default async function handler(req, res) {
         last_login: u.last_login || null
       });
     }
+    if (route === '/media/list') {
+      const r = await fetch(`${url}/rest/v1/users?role=eq.MEDIA&select=username,expires_at,total_play_seconds&order=username.asc`, { headers });
+      const rows = await r.json();
+      return res.json({ media: Array.isArray(rows) ? rows : [] });
+    }
+
+    if (route === '/media/add' && req.method === 'POST') {
+      const login = String(body.login || '').replace(/^@/, '').trim();
+      const days = Math.max(1, Number(body.days) || 7);
+      if (!login) return res.status(400).json({ error: 'Введи ник игрока' });
+
+      const r = await fetch(`${url}/rest/v1/users?username=ilike.${encodeURIComponent(login)}&select=username,expires_at`, { headers });
+      const rows = await r.json();
+      const u = Array.isArray(rows) ? rows[0] : null;
+      if (!u) return res.status(404).json({ error: 'Игрок не найден' });
+
+      const now = Date.now();
+      const curExp = u.expires_at ? new Date(u.expires_at).getTime() : 0;
+      const base = curExp > now ? curExp : now;
+      const newExp = new Date(base + days * 86400000).toISOString();
+
+      await fetch(`${url}/rest/v1/users?username=ilike.${encodeURIComponent(u.username)}`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ role: 'MEDIA', expires_at: newExp })
+      });
+      return res.json({ ok: true, username: u.username, expires_at: newExp });
+    }
+
+    if (route === '/media/pay' && req.method === 'POST') {
+      const login = String(body.login || '').trim();
+      const days = Number(body.days) || 7;
+      if (!login) return res.status(400).json({ error: 'Нет ника' });
+
+      const r = await fetch(`${url}/rest/v1/users?username=ilike.${encodeURIComponent(login)}&select=username,expires_at`, { headers });
+      const rows = await r.json();
+      const u = Array.isArray(rows) ? rows[0] : null;
+      if (!u) return res.status(404).json({ error: 'Игрок не найден' });
+
+      if (days === 0) {
+        // Снять медиа и обнулить подписку
+        await fetch(`${url}/rest/v1/users?username=ilike.${encodeURIComponent(u.username)}`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({ role: 'USER', expires_at: null })
+        });
+        return res.json({ ok: true });
+      }
+
+      const now = Date.now();
+      const curExp = u.expires_at ? new Date(u.expires_at).getTime() : 0;
+      const base = curExp > now ? curExp : now;
+      const addMs = days >= 30000 ? 36500 * 86400000 : days * 86400000;
+      const newExp = new Date(base + addMs).toISOString();
+
+      await fetch(`${url}/rest/v1/users?username=ilike.${encodeURIComponent(u.username)}`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ role: 'MEDIA', expires_at: newExp })
+      });
+      return res.json({ ok: true, expires_at: newExp });
+    }
 
       return res.json({ ok: true });
   } catch (e) {
