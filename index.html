@@ -2303,21 +2303,38 @@ function renderAva() {
   a.textContent = src ? "" : (curName() || "?")[0].toUpperCase(); a.append(inp);
   a.style.backgroundImage = src ? `url(${src})` : "";
 }
+const subMs = v => { const n = Number(v), t = Number.isFinite(n) ? (n < 1e12 ? n * 1000 : n) : Date.parse(v); return Number.isFinite(t) ? t : 0; };
+const subKey = k => "cx_sub_" + k;
 function setSub(on, until) {
   $("pSub").textContent = on ? "Активна" : "Не активна"; $("pSub").className = "st " + (on ? "ok" : "no");
   $("pUntil").textContent = !on ? "" : until ? "До: " + fmtDate(until) : "Навсегда";
+  const days = on && until ? Math.ceil((subMs(until) - Date.now()) / 864e5) : 0;
+  $("pSub").dataset.left = days > 0 && days < 3650 ? days : "";
+  const k = store.cur(); if (!k) return;
+  try { on ? localStorage.setItem(subKey(k), JSON.stringify({ until: until || null })) : localStorage.removeItem(subKey(k)); } catch {}
 }
+/* пока сервер не ответил, не пишем «Не активна» */
+function subPending(text) { $("pSub").textContent = text; $("pSub").className = "st wait"; $("pUntil").textContent = ""; $("pSub").dataset.left = ""; }
 async function openProfile() {
   const k = store.cur(), u = store.users()[k] || {};
   $("hiName").textContent = curName(); $("actMsg").textContent = ""; $("actKey").value = "";
   nick($("pNick"), k, curName());
   $("pMail").textContent = u.email || "—";
   $("pDate").textContent = u.created ? new Date(u.created).toLocaleDateString("ru") : "—";
-  $("revMsg").textContent = ""; setSub(false); renderAva(); renderStars();
+  $("revMsg").textContent = ""; renderAva(); renderStars();
+  const local = () => { const o = store.users()[k]; return o?.until !== undefined && (o.until === null || o.until > Date.now()) ? o : null; };
+  let saved = null; try { saved = JSON.parse(localStorage.getItem(subKey(k))); } catch {}
+  if (saved && saved.until && subMs(saved.until) <= Date.now()) saved = null;
+  const known = local() || saved;
+  if (known) setSub(true, known.until); else subPending("Проверяем…");
   $("profOverlay").classList.add("open");
-  try { const me = (await api("/api/loader/users")).find(x => key(x.login) === k); if (me && store.cur() === k) setSub(me.paid, me.paid_until); } catch {}
-  const own = store.users()[k];
-  if (own?.until !== undefined && (own.until === null || own.until > Date.now()) && store.cur() === k) setSub(true, own.until);
+  let me = null, ok = false;
+  try { me = (await api("/api/loader/users")).find(x => key(x.login) === k); ok = true; } catch {}
+  if (store.cur() !== k) return;
+  if (me && me.paid) setSub(true, me.paid_until);
+  else if (local()) setSub(true, local().until);
+  else if (ok) setSub(false);
+  else if (!saved) subPending("Не удалось проверить");
 }
 const closeProfile = () => $("profOverlay").classList.remove("open");
 $("userBox").onclick = openProfile;
@@ -2793,6 +2810,8 @@ Cloudex для Minecraft|Cloudex for Minecraft|Cloudex для Minecraft
 Напишите в поддержку в Telegram: @impnp.|Message support on Telegram: @impnp.|Напишіть у підтримку в Telegram: @impnp.
 Какие системные требования?|What are the system requirements?|Які системні вимоги?
 Всё, что комфортно тянет Minecraft, потянет и клиент: Windows 10 или 11, 8 ГБ оперативной памяти и Java 21. Отдельная видеокарта не требуется.|If your PC runs Minecraft comfortably, it will run the client: Windows 10 or 11, 8 GB of RAM and Java 21. No dedicated graphics card is required.|Усе, що комфортно тягне Minecraft, потягне і клієнт: Windows 10 або 11, 8 ГБ оперативної пам’яті та Java 21. Окрема відеокарта не потрібна.
+Проверяем…|Checking…|Перевіряємо…
+Не удалось проверить|Could not check|Не вдалося перевірити
 Популярный|Popular|Популярний
 ★ звёзд|★ stars|★ зірок
 Оплатить|Pay|Оплатити
@@ -3422,6 +3441,36 @@ html body #pMediaPay .mpacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px
 html body #pMediaPay .mpacts .btn{width:auto!important;margin:0!important;min-height:36px}
 html body #pMediaPay .mpacts .btn.mpdel:not(.pay){background:#d93438!important;color:#fff!important;box-shadow:none!important}
 </style>
+<style id="profile-noline">html body #profOverlay:not(#_):not(#__) .line{border:0!important;box-shadow:none!important}html body #profOverlay:not(#_):not(#__) .line::before,html body #profOverlay:not(#_):not(#__) .line::after{display:none!important}</style>
+<style id="gui-anim">
+html body #gui .gui-tabs{position:relative}
+html body #gui .gui-tabs i{position:absolute;top:4px;bottom:4px;left:0;border-radius:999px;background:#f5f5f5;transition:transform .45s cubic-bezier(.3,1.25,.4,1),width .45s cubic-bezier(.3,1.25,.4,1)}
+html body #gui .gui-tabs button{position:relative;z-index:1;background:none!important;transition:color .35s}
+html body #gui .gui-win{overflow:hidden;isolation:isolate}
+html body #gui .gui-win img{transition:none!important;opacity:0;z-index:0}
+html body #gui .gui-win img.was{opacity:1;z-index:1}
+html body #gui .gui-win img.on{opacity:1;z-index:2}
+html body #gui .gui-win img.go{animation:guiWipe .75s cubic-bezier(.65,0,.25,1) both}
+html body #gui .gui-win img.go.back{animation-name:guiWipeBack}
+@keyframes guiWipe{from{clip-path:inset(0 0 0 100%)}to{clip-path:inset(0 0 0 0)}}
+@keyframes guiWipeBack{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+</style>
+<script id="gui-anim-js">
+(function(){
+  const sec=document.getElementById("gui"); if(!sec)return;
+  const box=sec.querySelector(".gui-tabs"), btns=[...box.querySelectorAll("button")], imgs=[...sec.querySelectorAll(".gui-win img")];
+  const pill=box.appendChild(document.createElement("i")); let cur=0;
+  const move=()=>{const b=btns[cur]; pill.style.width=b.offsetWidth+"px"; pill.style.transform="translateX("+b.offsetLeft+"px)"};
+  btns.forEach((b,n)=>b.addEventListener("click",()=>{
+    if(n===cur)return;
+    imgs.forEach((im,i)=>{im.classList.remove("go","back"); im.classList.toggle("was",i===cur)});
+    void imgs[n].offsetWidth; imgs[n].classList.add("go"); if(n<cur)imgs[n].classList.add("back");
+    cur=n; move();
+  }));
+  if(window.ResizeObserver){const ro=new ResizeObserver(move); btns.forEach(b=>ro.observe(b))}
+  move();
+})();
+</script>
 </body>
 </html>
 <style id="prof-storm">
