@@ -2,6 +2,60 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
+<script id="admin-secret">
+/* секретный ключ администратора: заголовок x-admin-secret для всех запросов на /api/ */
+(function(){
+  const KEY="cldx_admin_secret", nativeFetch=window.fetch.bind(window);
+  const get=()=>{try{return sessionStorage.getItem(KEY)||""}catch{return ""}};
+  const admin=()=>{try{return store.cur()==="admin"}catch{return false}};
+  let asking=null;
+  function ask(wrong){
+    if(asking)return asking;
+    return asking=new Promise(done=>{
+      const back=document.createElement("div"); back.id="secretAsk"; back.className="notr"; back.setAttribute("role","dialog"); back.setAttribute("aria-modal","true");
+      back.innerHTML='<form><b>Введите секретный ключ администратора (ADMIN_SECRET)</b><p></p><input type="password" autocomplete="off" aria-label="ADMIN_SECRET"><div><button type="button">Отмена</button><button type="submit">Сохранить</button></div></form>';
+      const form=back.firstChild, input=form.querySelector("input");
+      form.querySelector("p").textContent=wrong?"Доступ запрещён. Введите правильный ключ.":"";
+      const close=v=>{back.remove();asking=null;done(v)};
+      form.onsubmit=e=>{e.preventDefault();const v=input.value.trim();if(!v)return input.focus();try{sessionStorage.setItem(KEY,v)}catch{}close(v)};
+      form.querySelector("button[type=button]").onclick=()=>close("");
+      back.addEventListener("keydown",e=>{if(e.key==="Escape"){e.stopPropagation();close("")}});
+      back.addEventListener("mousedown",e=>e.stopPropagation());
+      document.body.append(back); input.focus();
+    });
+  }
+  window.askAdminSecret=()=>get()?Promise.resolve(get()):ask(false);
+  window.fetch=async function(input,init){
+    let url;
+    try{url=new URL(input instanceof Request?input.url:String(input),location.href)}catch{return nativeFetch(input,init)}
+    /* ключ уходит только на свой сервер */
+    const own=url.origin===location.origin||(location.protocol==="file:"&&url.origin==="http://localhost:3000");
+    if(!own||!url.pathname.startsWith("/api/"))return nativeFetch(input,init);
+    const send=()=>{
+      const headers=new Headers((init&&init.headers)||(input instanceof Request?input.headers:undefined));
+      const secret=get(); headers.set("x-admin-secret",secret);
+      return nativeFetch(input,{...init,headers}).then(res=>({res,secret}));
+    };
+    let {res,secret}=await send();
+    if(res.status!==403)return res;
+    if(get()===secret){try{sessionStorage.removeItem(KEY)}catch{}}
+    if(!admin())return res;
+    const fresh=get()||await ask(true);
+    if(!fresh||input instanceof Request)return res;
+    return (await send()).res;
+  };
+})();
+</script>
+<style>
+#secretAsk{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:20px;background:rgb(0 0 0 / 75%)}
+#secretAsk form{width:min(420px,100%);box-sizing:border-box;display:grid;gap:12px;padding:24px;border-radius:20px;background:#0b0b0b;border:1px solid rgb(255 255 255 / 12%);color:#fff}
+#secretAsk p{margin:0;color:#ff6b6b;font-size:14px}#secretAsk p:empty{display:none}
+#secretAsk input{padding:12px 14px;border-radius:12px;border:1px solid rgb(255 255 255 / 14%);background:#040404;color:#fff;font:inherit}
+#secretAsk div{display:flex;gap:10px;justify-content:flex-end}
+#secretAsk button{padding:10px 18px;border:0;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;background:#1c1c1c;color:#fff}
+#secretAsk button[type=submit]{background:#f5f5f5;color:#080808}
+</style>
+
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cloudex — чит для Minecraft</title>
 <link rel="icon" type="image/png" href="data:image/png;base64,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">
@@ -2092,13 +2146,7 @@ function renderMediaPay() {
   const say = (t, ok) => { msg.textContent = t; msg.className = "chk notr " + (ok ? "ok" : "bad"); };
   const input = (ph, type = "text") => { const i = h("input", "notr"); i.type = type; i.placeholder = ph; return i; };
   const nick = input("Ник игрока с сайта (например, OlegYT)"); nick.maxLength = 64; nick.autocomplete = "off";
-  const pw = input("Пароль разработчика (если сервер попросит)", "password"); pw.autocomplete = "current-password";
   const call = async (path, opts = {}) => {
-    if (pw.value) {
-      const r = await api("/api/dev/login", { method: "POST", body: { login: store.cur(), password: pw.value } });
-      if (!r.token) throw new Error("Неверный пароль разработчика.");
-      devTokenCache = r.token; pw.value = "";
-    }
     try {
       const j = await api(path, { ...opts, token: devTokenCache });
       if (j.error) throw new Error(j.error);
@@ -2111,7 +2159,7 @@ function renderMediaPay() {
     return isNaN(d) ? null : d;
   };
   const statusOf = u => {
-    const d = toDate(u.paid_until ?? u.until);
+    const d = toDate(u.expires_at);
     if (d && d <= new Date()) return ["Истекла", false];
     if (!d) return u.paid ? ["Активна навсегда", true] : ["Истекла", false];
     if (u.paid === false) return ["Истекла", false];
@@ -2158,7 +2206,7 @@ function renderMediaPay() {
     finally { add.disabled = false; }
   });
   nick.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); add.click(); } };
-  const form = h("div", "mpform"); form.append(nick, add, pw);
+  const form = h("div", "mpform"); form.append(nick, add);
   list.append(h("div", "empty", "Загрузка…"));
   box.append(form, msg, h("div", "sec", "Медиа-партнёры"), list);
   load();
@@ -2183,7 +2231,7 @@ document.querySelectorAll("#adminTabs button").forEach(b => b.onclick = () => op
 $("devBtn").onclick = () => {
   if (!isAdmin()) return;
   $("devOverlay").classList.add("open");
-  openTab("media");
+  askAdminSecret().then(() => openTab("media"));
 };
 
 $("devOverlay").addEventListener("mousedown", e => { if (e.target === $("devOverlay")) $("devOverlay").classList.remove("open"); });
