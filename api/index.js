@@ -1,7 +1,7 @@
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization,x-admin-secret');
   if (req.method === 'OPTIONS') return res.status(200).end();
 
   const url = process.env.SUPABASE_URL;
@@ -17,6 +17,21 @@ export default async function handler(req, res) {
   const isAuth = req.headers.authorization === `Bearer ${DEV_TOKEN}`;
 
   try {
+        // Защита всех админских маршрутов от вызова через консоль (F12)
+    const adminRoutes = [
+      '/promo/create', '/promo/delete',
+      '/media/add', '/media/pay',
+      '/keys/generate', '/keys/delete',
+      '/admin/', '/loader/update'
+    ];
+    if (adminRoutes.some(p => route.startsWith(p))) {
+      const secret = process.env.ADMIN_SECRET;
+      const clientSecret = req.headers['x-admin-secret'] || body.admin_secret || '';
+      if (!isAuth && (!secret || clientSecret !== secret)) {
+        return res.status(403).json({ error: 'Доступ запрещён: войдите в панель разработчика' });
+      }
+    }
+
     if (route === '/dev/login' && req.method === 'POST') {
       const crypto = await import('crypto');
       const h = crypto.createHash('sha256').update('cloudex:' + (body.password || '')).digest('hex');
